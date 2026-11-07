@@ -1,261 +1,261 @@
-# 方块背包与拾取
+# Block Backpack and Item Pickup
 
-**简体中文** | [English](Backpack-and-Pickup-en)
+[简体中文](Backpack-and-Pickup-zh) | **English**
 
-> [← 返回目录](Home)
+> [← Back to the index](Home)
 
-这一页讲两件事：怪物**凭什么有方块可放**（虚拟方块背包），以及怪物**怎么把地上的东西收进来**（拾取）。搭路动作本身怎么选落点、怎么摆方块，请看 [放置与搭路](Placement)；出生时到底发不发装备，请看 [出生装备闸门](Equip-and-Messages)。
+This page covers two things: **why a mob has blocks to place at all** (the virtual block backpack), and **how it collects things from the ground** (pickup). How a placement picks its landing spot and actually puts a block down is described in [Placement](Placement); whether a mob spawns with equipment at all is described in [Equip and Messages](Equip-and-Messages).
 
 ---
 
-## 1. 背包是什么
+## 1. What the backpack is
 
-方块背包是**虚拟的**：它不是箱子、没有界面、也没有物品栏格子，只是每只怪物身上的一份"条目 + 数量"清单，专门喂给放置行为。
+The block backpack is **virtual**: it is not a chest, it has no GUI and no inventory slots. It is simply a "entries + counts" list carried by each mob, and it exists purely to feed the placement behaviour.
 
-| 特征 | 说明 |
+| Property | Detail |
 | --- | --- |
-| 不开界面 | 玩家没有任何办法打开或翻动它 |
-| 死亡不掉落 | 怪物死亡时背包里的方块不会掉出来，也不会变成掉落物 |
-| 不写存档 | 怪物卸载再加载会**重新掷骰**，之前攒的方块全部作废 |
-| 副手可见 | 有背包的怪物会把**当前方块**拿在副手，数量 = 该条目的库存；主手留给镐子 |
-| 不覆盖原有副手 | 怪物原本副手已有物品时不覆盖，被换下的物品掉落概率为 `0` |
-| 可被查看 | `/mobinteract inspect` 会列出这只怪背包里每个条目与数量 |
+| No GUI | Players have no way to open or browse it |
+| No death drop | When the mob dies, blocks in the backpack are not dropped and never turn into item entities |
+| Not persisted | Unloading and reloading the mob **rolls again**; everything it collected is gone |
+| Visible in the off hand | A mob with a backpack holds its **current block** in the off hand, amount = that entry's stock; the main hand stays free for a pickaxe |
+| Existing off-hand item kept | If the mob already holds something in the off hand it is not overwritten, and the swapped-out item has a drop chance of `0` |
+| Inspectable | `/mobinteract inspect` lists every backpack entry and its amount |
 
-要点：背包的唯一用途是**搭路消耗**。它不参与战斗，也不影响挖掘速度——挖掘只看主手有没有镐子（见 [挖掘](Mining)）。
+Key point: the backpack's only job is **being spent on path building**. It plays no part in combat and does not affect mining speed — mining only looks at whether the main hand holds a pickaxe (see [Mining](Mining)).
 
 ---
 
-## 2. 怪物什么时候会有背包
+## 2. When a mob gets a backpack
 
-只有一条判定路径：**先过出生闸门，再看背包概率**。没过闸门的怪物永远拿不到方块，也没有任何"事后补发"的通道。
+There is only one path: **pass the spawn gate first, then roll the backpack chance**. A mob that failed the gate never gets blocks, and nothing hands them out later.
 
-### 2.1 出生闸门（主路径）
+### 2.1 The spawn gate (main path)
 
-怪物进入世界时，`equip.yml` 的 `chance`（默认 `0.10`）先掷一次骰子；通过之后，才在里面再抽两样东西：
+When a mob enters the world, `chance` in `equip.yml` (default `0.10`) is rolled once. Only after passing does it roll for the two finer-grained items:
 
 ```text
-通过闸门（equip.yml 的 chance，默认 0.10）
-├── 抽镐子：mining.yml tool.give.chance（默认 0.80）
-└── 抽背包：placement.yml backpack.chance（默认 0.65）
+passes the gate (chance in equip.yml, default 0.10)
+├── pickaxe roll: mining.yml tool.give.chance (default 0.80)
+└── backpack roll: placement.yml backpack.chance (default 0.65)
 ```
 
-所以"出生时同时带镐子和方块"的比例是两级概率**相乘**的结果，默认配置下远低于 65%——`0.10 × 0.65` 只有约 6.5%。想提高"会搭路的怪"的数量，先调 `equip.yml` 的 `chance`，再考虑 `backpack.chance`，否则只调后者收益很小。
+So the share of mobs that spawn with **both** a pickaxe and blocks is the two probabilities **multiplied** — with the defaults that is `0.10 × 0.65`, only about 6.5%, far below 65%. To get more mobs that build paths, raise `chance` in `equip.yml` first; tuning `backpack.chance` alone buys very little.
 
-### 2.2 闸门结果是终局
+### 2.2 The gate result is final
 
-闸门掷一次就定终身：**没过闸门的怪物，无论什么时候需要放置方块，都不会再补抽背包**。因此"带方块"的怪物比例一定落在 `equip.yml` 的 `chance` 以内，不会悄悄超标。镐子同理。
+The gate is rolled once and never revisited: **a mob that failed it will not re-roll for a backpack the first time it needs to place a block** — or ever. The share of mobs "carrying blocks" therefore always stays within `chance` in `equip.yml`. Pickaxes behave the same way.
 
-这也是 `pickup.only-equipped`（默认开启）存在的原因：如果拾取不看闸门，一只空手怪只要走到地上的方块旁边，就能自己攒出背包，闸门就被绕过去了。
+This is exactly why `pickup.only-equipped` (on by default) exists: without it, an empty-handed mob only has to walk past blocks on the ground to build itself a backpack, and the gate would be circumvented.
 
-> 如果你想让世界里的怪物更容易搭路，可调的旋钮只有 `equip.yml` 的 `chance`（以及按世界覆盖），`backpack.chance` 只是在闸门之内再筛一遍。
+> To make mobs in your world more likely to build paths, the only knob that matters is `chance` in `equip.yml` (plus the per-world overrides); `backpack.chance` merely filters again inside the gate.
 
-### 2.3 已经生成的怪物
+### 2.3 Mobs that already exist
 
-闸门结果不会事后重算。想给世界里已有的怪物补装备，只有两条路：让它重新生成，或者手动把东西塞给它。改配置 + `/mobinteract reload` 只影响**之后新生成**的怪物。
+The gate result is never recomputed. To equip mobs already in the world you have two options: let them respawn, or hand the equipment over manually. Changing the config and running `/mobinteract reload` only affects mobs spawned **afterwards**.
 
 ---
 
-## 3. 三个数字：概率、种类数、总数量
+## 3. The three numbers: chance, kinds, total
 
-| 配置 | 默认 | 含义 |
+| Config | Default | Meaning |
 | --- | --- | --- |
-| `backpack.chance` | `0.65` | 拥有背包的概率（过闸门之后再乘这一层） |
-| `backpack.kinds.min` / `.max` | `1` / `4` | 背包里**有几种**方块，闭区间 |
-| `backpack.total.min` / `.max` | `6` / `20` | 背包里**一共多少个**方块，闭区间 |
+| `backpack.chance` | `0.65` | Chance of having a backpack (multiplied on top of the gate) |
+| `backpack.kinds.min` / `.max` | `1` / `4` | **How many kinds** of block the backpack holds, inclusive |
+| `backpack.total.min` / `.max` | `6` / `20` | **How many blocks in total**, inclusive |
 
-几条容易踩的规则：
+Rules that are easy to trip over:
 
-- 区间都是**闭区间**，`min` 与 `max` 本身都能取到。
-- `max < min` 时不会报错，插件会自动把两者交换并打印一次告警。看到告警就去把配置改回来。
-- 种类数与总数量是**分别独立**掷的：可能掷出 4 种共 20 个，也可能掷出 1 种共 6 个。总数量不足以覆盖种类数时会截断种类（见下一节）。
-- 默认的 20 个上限配合 `placement.max-per-chase`（默认 `32`）意味着：一只怪单次追击**通常放不完**整个背包，库存往往还有剩。
-
----
-
-## 4. 背包是怎么装出来的
-
-生成顺序是固定的四步，理解这四步就能预判背包长什么样：
-
-1. **掷种类数**：从 `kinds.min`..`kinds.max` 里随机取一个整数。
-2. **按权重无放回抽样**：从 `entries` 列表里按每条自己的 `weight` 抽条目，抽过的**不再放回**，所以同一 `id` 不会在一个背包里出现两次。
-3. **掷总数量**：从 `total.min`..`total.max` 里随机取一个整数。
-4. **把总数分配到已选种类**：每个种类**至少 1 个**；如果总数量小于种类数，则**截断种类**——多出来的种类被丢弃，保证"每种至少一个"这条不变式。
-
-举例（示例，非默认值）：掷出 3 种、总数 6 个 → 3 种各先占 1 个，剩下 3 个再分到这几个种类上。如果这种情况掷出总数 2、种类 3，则只会保留 2 种，各 1 个。
-
-抽样的"无放回"只作用于**种类**。放置时每次消耗的具体是哪一个方块，按 `entries` 里各条的原始 `weight` 重抽，所以权重高的条目会反复出现——权重表达的是"抽中的倾向"，不是库存里的数量比例。
+- Both ranges are **inclusive**: the `min` and the `max` themselves can be rolled.
+- When `max < min` the plugin does not error out — it swaps the two and logs a warning once. If you see that warning, fix the config.
+- Kinds and total are rolled **independently**: you can get 4 kinds holding 20 blocks, or 1 kind holding 6. When the total cannot cover the number of kinds, the kind list is truncated (next section).
+- The default ceiling of 20 blocks, combined with `placement.max-per-chase` (default `32`), means a mob usually **cannot empty** its backpack in a single chase — there is normally stock left over.
 
 ---
 
-## 5. `entries`：可放什么
+## 4. How the backpack is filled
 
-`entries` 是 `placement.yml` 顶层的列表（**不在** `backpack:` 之下），每条必须有唯一 `id`、`type`、`weight`。
+Generation always follows the same four steps; understanding them lets you predict what a backpack looks like:
 
-| `type` | 专属字段 | 行为 |
+1. **Roll the number of kinds** from `kinds.min`..`kinds.max`.
+2. **Sample by weight without replacement** from the `entries` list, using each entry's own `weight`; a drawn entry is **not put back**, so the same `id` never appears twice in one backpack.
+3. **Roll the total amount** from `total.min`..`total.max`.
+4. **Distribute the total across the chosen kinds**: every kind gets **at least 1**; if the total is smaller than the number of kinds, the **kind list is truncated** — surplus kinds are discarded so that the "at least one each" invariant always holds.
+
+Example (illustrative, not a default): 3 kinds and a total of 6 → each kind takes 1 first, then the remaining 3 are spread across them. If that same roll produced a total of 2 with 3 kinds, only 2 kinds would survive, holding 1 each.
+
+"Without replacement" applies to **kinds** only. Which specific block is spent on each placement is re-drawn by each entry's original `weight`, so high-weight entries keep coming up — weight expresses the **tendency to be drawn**, not a proportion of the stock.
+
+---
+
+## 5. `entries`: what can be placed
+
+`entries` is a top-level list in `placement.yml` (**not** nested under `backpack:`). Every entry needs a unique `id`, a `type` and a `weight`.
+
+| `type` | Extra fields | Behaviour |
 | --- | --- | --- |
-| `block` | `material`，可选 `block-data` | 放一个普通方块 |
-| `tnt` | `fuse-ticks` | 直接生成一个**已点燃**的 TNT 实体，不先占一格 |
-| `fluid` | `fluid: WATER` / `LAVA`，`consume-bucket` | 倒流体，`consume-bucket` 决定是否扣除桶 |
+| `block` | `material`, optional `block-data` | Places an ordinary block |
+| `tnt` | `fuse-ticks` | Spawns an **already primed** TNT entity directly instead of occupying a block first |
+| `fluid` | `fluid: WATER` / `LAVA`, `consume-bucket` | Pours a fluid; `consume-bucket` decides whether a bucket is deducted |
 
-默认条目是 **6 种普通方块 + TNT + 熔岩桶 + 水桶**，全部是低价值自然方块，并且**刻意不含沙子、沙砾这类受重力影响的方块**——背包里一旦混进会塌的方块，搭出来的桥就会自己垮。
+The default entries are **6 ordinary blocks + TNT + a lava bucket + a water bucket** — all low-value natural blocks, and deliberately **no gravity-affected blocks such as sand or gravel**. A backpack containing blocks that collapse would build bridges that fall apart on their own.
 
-两个与背包直接相关的注意点：
+Two details that matter for the backpack:
 
-- 条目被抽中但**库存为 0** 时，这一条放不出来，放置行为会跳过它。
-- TNT / 桶属于**功能方块**：`placement.special-only-under-target` 为 `true`（默认）时它们只会被放在**目标所在的那一格**，不参与搭路。所以它们在背包里存在感很低，别指望靠它们垫高。
-- `tnt` 的 `fuse-ticks` 在随插件生成的 `placement.yml` 里是 `60`；只有在**键被删掉**时才会用到内置兜底值 `80`。配置里留着这个键时以文件为准。
-
----
-
-## 6. 每放一格消耗一个
-
-- 每成功放置**一格**，就消耗**一个**方块。搭楼梯、垫高、搭桥、往下搭一格都算一格。
-- 抽中的方块在放置动作**开始时**就立即从库存扣除（相当于预留）。放置失败、落点被占、朝向不对导致转向失败，都会把方块**退回**库存——所以"放了半天没搭起来"不会偷偷吃掉方块。
-- 只有真正放下方块的动作才扣库存。单纯"走过去"（让位、上岸、走上已有的台阶）**不消耗方块**。
-- 库存见底后放置行为自然停下来，不用额外配置。真正的次数上限是 `placement.max-per-chase`（默认 `32`）与单次追击的进度，细节见 [放置与搭路](Placement)。
-- 通过拾取攒下来的方块进的是**同一个背包**，与出生时抽到的条目共用库存。
+- If an entry is drawn but its **stock is 0**, that entry cannot place anything and the behaviour skips it.
+- TNT and buckets are **functional blocks**: with `placement.special-only-under-target: true` (the default) they are placed only in **the block the target occupies** and take no part in path building. They are therefore almost invisible in practice — do not count on them to pillar up.
+- For `tnt`, `fuse-ticks` is `60` in the bundled `placement.yml`. The internal fallback of `80` is used only when **the key is deleted**; while the key is present, the file wins.
 
 ---
 
-## 7. 拾取：触发条件与半径
+## 6. One block spent per placement
 
-拾取让怪物主动去捡地上的东西。总开关有两个，任一关闭都不生效：
-
-| 键 | 默认 | 说明 |
-| --- | --- | --- |
-| `placement.enabled` | `true` | 放置的总开关，**同时控制拾取** |
-| `pickup.enabled` | `true` | 拾取自己的开关；关闭后原版拾取保持原样 |
-
-判定节奏与距离：
-
-| 键 | 默认 | 说明 |
-| --- | --- | --- |
-| `pickup.radius` | `8.0` | 搜索半径：水平 `radius` 格，竖直 `max(2, radius × 0.5)` 格 |
-| `pickup.reach` | `1.8` | 真正捡起的距离，必须小于 `radius` |
-
-- 每只被接管、且通过世界 / 生物筛选的怪物**每秒**检查一次，挑出最近的"值得捡"的掉落物，先下寻路指令走过去，进入 `reach` 才真正把掉落物移除。
-- `reach` 必须严格小于 `radius`。写反了（比如 `radius: 1.0`、`reach: 1.8`）不会报错，插件会自动把 `reach` 下调为 `radius / 2` 并告警。想让怪物"远远看见就冲过去"，把 `radius` 调大，`reach` 保持默认即可。
-- 竖直方向的搜索范围是 `max(2, radius × 0.5)`：默认 `radius: 8.0` 时约 4 格，也就是能捡到脚下方坑里的东西，但捡不到头顶十几格外的。
+- Every **successfully placed block** costs **one** block. Stairs, pillaring, bridging and dropping down one block all count as one.
+- The drawn block is deducted from the stock **as soon as the placement action starts** (it is reserved). A failed placement, an occupied landing spot or a failed turn all **return** the block — so a mob that fails repeatedly never silently eats your stock.
+- Only actions that actually place a block consume stock. Merely walking somewhere (stepping aside, getting out of water, walking up an existing step) **costs nothing**.
+- When the stock runs dry the placement behaviour simply stops; no extra configuration needed. The real cap on a single chase is `placement.max-per-chase` (default `32`) plus how far the chase gets — see [Placement](Placement).
+- Blocks gathered through pickup go into the **same** backpack and share stock with the entries rolled at spawn.
 
 ---
 
-## 8. 捡什么、不捡什么
+## 7. Pickup: triggers and radii
 
-| 类别 | 捡不捡 | 去处 |
+Pickup makes mobs actively walk to items on the ground. There are two master switches, and either one being off disables it:
+
+| Key | Default | Notes |
 | --- | --- | --- |
-| 可放置的方块 | ✅ | 进方块背包（`pickup.blocks`） |
-| 镐子 | ✅ | 主手空着时进主手（`pickup.pickaxes`） |
-| 有重力的方块（沙子、沙砾等） | ❌ | 留在地上 |
-| 硬黑名单方块（基岩、刷怪笼等） | ❌ | 留在地上 |
-| 非方块物品（武器、食物、盔甲等） | ❌ | 留在地上 |
+| `placement.enabled` | `true` | Master switch for placement, which **also controls pickup** |
+| `pickup.enabled` | `true` | Pickup's own switch; when off, vanilla pickup stays untouched |
 
-补充规则：
+Timing and distance:
 
-- **有重力的方块一律不捡**：放下去会塌，捡了只会污染背包、搭出会垮的路。
-- **背包里没有对应条目时自动补一条**：捡到的方块材质如果在 `entries` 里查不到，插件会追加一条 `picked_<材质>`，权重固定 `10`。所以哪怕你把 `entries` 删得只剩 TNT，捡到的圆石也会有地方放。
-- **镐子进主手，拿不住就扔回地上**：主手已有物品时捡不了镐子，镐子会**掉回地面**，不会被凭空吞掉。想让它捡镐子，先让主手空出来。
-- **捡到的镐子按原版规则掉落**：玩家击杀怪物能把它拿回来，不受 `tool.give.drop-chance`（插件发放的镐子默认 `0.0` 不掉落）约束。
-- **忙碌时会被打断吗**：正在挖掘或放置的怪物不会被拾取打断，会先把手上的事做完。
-- **原版顺手拾取会被改写**：原版有时会把掉落物直接塞进怪物手里，插件会把这个结果改成"方块进背包、镐子进主手"，避免背包库存和副手显示对不上。
+| Key | Default | Notes |
+| --- | --- | --- |
+| `pickup.radius` | `8.0` | Search radius: `radius` blocks horizontally, `max(2, radius × 0.5)` blocks vertically |
+| `pickup.reach` | `1.8` | Distance at which the item is actually picked up; must be smaller than `radius` |
+
+- Every taken-over mob that passes the world / mob filters checks **once per second**, picks the nearest "worth picking up" drop, paths towards it, and only removes the item entity once inside `reach`.
+- `reach` must be strictly smaller than `radius`. Get it backwards (for example `radius: 1.0` with `reach: 1.8`) and nothing errors — the plugin lowers `reach` to `radius / 2` and warns. To make mobs "spot it from far away and charge", raise `radius` and leave `reach` at its default.
+- The vertical search range is `max(2, radius × 0.5)`: with the default `radius: 8.0` that is about 4 blocks, so mobs can grab items in a pit below their feet but not items a dozen blocks overhead.
+
+---
+
+## 8. What is picked up, and what is not
+
+| Category | Picked up? | Destination |
+| --- | --- | --- |
+| Placeable blocks | ✅ | Into the block backpack (`pickup.blocks`) |
+| Pickaxes | ✅ | Into the main hand when it is empty (`pickup.pickaxes`) |
+| Gravity-affected blocks (sand, gravel, ...) | ❌ | Left on the ground |
+| Hard-blacklisted blocks (bedrock, monster spawners, ...) | ❌ | Left on the ground |
+| Non-block items (weapons, food, armour, ...) | ❌ | Left on the ground |
+
+Additional rules:
+
+- **Gravity blocks are never picked up**: they collapse when placed, so picking them up only pollutes the backpack and builds paths that fall apart.
+- **A missing entry is added automatically**: if the material of a picked-up block has no matching entry in `entries`, the plugin appends a `picked_<material>` entry with a fixed weight of `10`. So even if you cut `entries` down to TNT only, a picked-up cobblestone still has somewhere to go.
+- **Pickaxes go to the main hand, or back on the ground**: a pickaxe cannot be picked up while the main hand is occupied — it is **dropped back on the ground**, never swallowed out of thin air. Free the main hand first if you want mobs to collect pickaxes.
+- **Picked-up pickaxes follow vanilla drop rules**: players get them back by killing the mob, and `tool.give.drop-chance` (default `0.0` for plugin-granted pickaxes) does not apply.
+- **Does pickup interrupt work?** A mob that is mining or placing (`busy`) is not interrupted; it finishes what it is doing first.
+- **Vanilla's casual pickup is rewritten**: when vanilla tries to stuff a drop straight into the mob's hands, the plugin turns that into "blocks into the backpack, pickaxes into the main hand", so the stock and the off-hand display never diverge.
 
 ---
 
 ## 9. `pickup.only-equipped`
 
-| 键 | 含义 |
+| Key | Meaning |
 | --- | --- |
-| `pickup.only-equipped` | 只有**通过出生装备闸门**的怪物才捡东西 |
+| `pickup.only-equipped` | Only mobs that **passed the spawn-equipment gate** pick things up |
 
-这个开关是给"装备比例失控"准备的保险：出生闸门的本意是"带镐子 + 带方块"的怪物**合计**不超过 `equip.yml` 的 `chance`（默认 `0.10`）。但拾取是**后天**获得装备的通道——一只空手怪只要走到地上的方块旁边，就能自己攒出一个背包，闸门形同虚设。
+This switch is the safety net for runaway equipment rates. The spawn gate is meant to keep the **combined** share of mobs with "pickaxe + blocks" under `chance` in `equip.yml` (default `0.10`). But pickup is an **after-the-fact** supply route: an empty-handed mob only has to walk past blocks on the ground to build itself a backpack, which makes the gate moot.
 
-打开 `pickup.only-equipped` 后，捡东西的资格也被闸门管住：没通过闸门的怪即使站在掉落物上也不会伸手。这样"带镐子 + 带方块"的比例才能真的压在 `equip.yml` 配置的数字以内。
+With `pickup.only-equipped` enabled, the right to pick things up is gated as well: a mob that failed the gate will not reach for a drop even when standing on it. That is what actually keeps the "pickaxe + blocks" share within the number configured in `equip.yml`.
 
-> 手册的 `placement.yml` 键表里没有列出这一项的默认值。以你服务器上实际生成的 `placement.yml` 为准；如果文件里没有这个键，说明你这版还没有这项开关。
-
----
-
-## 10. 背包不持久化
-
-这是最容易被当成 bug 的一条：
-
-- 怪物**卸载再加载**（走出视距、区块卸载、服务器重启）会**重新掷骰**：闸门重判、`backpack.chance` 重抽、种类与数量重新分配。之前捡来的方块不会保留。
-- 拾取来的方块随实体移除一起消失，不会掉回地上。
-- 因此"我明明看到它捡了一堆圆石，回来就没了"是预期行为，不是数据丢失。
-
-对服主的实际影响：依赖怪物长期囤积方块来搭长桥的玩法不可靠——`placement.bridge-max-length`（默认 `24`）这种长距离搭路，怪物往往在中途就因为重新加载而重置库存。想让长距离搭路稳定，靠的是提高 `backpack.total.max` 与 `placement.max-per-chase`，而不是期待它慢慢攒。顺带一条：怪物死亡时背包里的方块**不会**掉落，所以刷怪 farm 不会因为背包而多出方块。
+> The manual's key table for `placement.yml` does not list a default for this entry. Trust the `placement.yml` your server actually generated; if the key is absent from that file, your build predates the switch.
 
 ---
 
-## 11. 可直接复制的配置片段
+## 10. The backpack is not persisted
 
-以下全部是**默认值**，把整段贴进 `placement.yml` 即可，键的位置与缩进与生成的文件一致：
+This is the one most often mistaken for a bug:
+
+- **Unloading and reloading** a mob (leaving view distance, a chunk unloading, a server restart) **rolls everything again**: the gate is re-evaluated, `backpack.chance` is re-rolled, kinds and totals are re-randomised. Nothing picked up earlier survives.
+- Blocks gathered by pickup vanish with the entity; they are not dropped back on the ground.
+- So "I watched it pick up a pile of cobblestone and now it's gone" is expected behaviour, not data loss.
+
+What this means for server owners: gameplay that relies on mobs slowly stockpiling blocks for long bridges is unreliable — long-distance building such as `placement.bridge-max-length` (default `24`) often sees the stock reset halfway through. For stable long builds, raise `backpack.total.max` and `placement.max-per-chase` rather than hoping the mob accumulates over time. Related: blocks in the backpack are **not** dropped on death either, so a mob farm gains nothing from backpacks.
+
+---
+
+## 11. Copy-paste configuration
+
+Everything below is a **default value**. Paste the whole block into `placement.yml` as-is; key placement and indentation match the generated file:
 
 ```yaml
 # placement.yml
 backpack:
-  # 拥有背包的概率（出生闸门通过之后再乘这一层）
+  # Chance of having a backpack (multiplied on top of the spawn gate)
   chance: 0.65
-  # 背包总方块数（闭区间）
+  # Total blocks in the backpack (inclusive range)
   total:
     min: 6
     max: 20
-  # 方块种类数（闭区间）
+  # Number of block kinds (inclusive range)
   kinds:
     min: 1
     max: 4
 
 pickup:
-  # 拾取总开关；placement.enabled 也会一并控制拾取
+  # Pickup master switch; placement.enabled controls pickup as well
   enabled: true
-  # 搜索半径：水平 radius，竖直 max(2, radius * 0.5)
+  # Search radius: radius horizontally, max(2, radius * 0.5) vertically
   radius: 8.0
-  # 真正捡起的距离，必须小于 radius
+  # Distance at which an item is actually picked up; must be smaller than radius
   reach: 1.8
-  # 方块进背包
+  # Blocks go into the backpack
   blocks: true
-  # 镐子进主手
+  # Pickaxes go into the main hand
   pickaxes: true
 ```
 
-`entries` 不在 `backpack:` 里面，它是 `placement.yml` 的顶层列表，保持默认（6 种普通方块 + TNT + 熔岩桶 + 水桶）即可；要改条目结构，注意每条都要有唯一的 `id`、`type`、`weight`。
+`entries` does not live under `backpack:` — it is a top-level list in `placement.yml`. Keep the defaults (6 ordinary blocks + TNT + lava bucket + water bucket); if you do restructure entries, each one still needs a unique `id`, `type` and `weight`.
 
-一个常见的"让怪更能搭路"的调整方向（改完记得 `/mobinteract reload`）：
+A common direction for "make mobs build more" (run `/mobinteract reload` afterwards):
 
 ```yaml
 backpack:
-  chance: 0.65      # 先别急着拉到 1.0
+  chance: 0.65      # don't rush this to 1.0
   total:
-    min: 12         # 抬高下限，减少"刚搭两格就没料"的情况
+    min: 12         # raise the floor to avoid "out of blocks after two steps"
     max: 32
   kinds:
     min: 1
     max: 4
 ```
 
-只调 `backpack.chance` 的收益受 `equip.yml` 的 `chance` 压制；想让整片世界的怪都更能搭路，先看 [出生装备闸门](Equip-and-Messages)。
+Raising `backpack.chance` alone is capped by `chance` in `equip.yml`. To make mobs across an entire world build more, start with [Equip and Messages](Equip-and-Messages).
 
 ---
 
-## 12. 排查清单
+## 12. Troubleshooting checklist
 
-| 现象 | 先看什么 |
+| Symptom | Check first |
 | --- | --- |
-| 怪物完全不捡东西 | `placement.enabled` 与 `pickup.enabled` 是否都为 `true`；世界 / 生物筛选是否把它排除了；是否开了 `pickup.only-equipped` 而它没过闸门 |
-| 捡了方块但从不放置 | 背包是否真的非空（`/mobinteract inspect`）；是否已经用满 `placement.max-per-chase`；是否在放置冷却里；有没有追击目标 |
-| 主手一直有东西，捡不了镐子 | 主手被占时镐子会被扔回地上；先清空主手，或让 `tool.require-pickaxe` 之外的物品别占位 |
-| 沙子、沙砾躺在脚边不捡 | 预期行为：有重力的方块不捡 |
-| 怪物背包里的方块种类很奇怪 | `entries` 的 `weight` 决定抽中倾向；权重高的条目会频繁出现 |
-| 捡到的方块"过一会儿没了" | 怪物卸载重载导致重掷，见第 10 节 |
-| 大量怪物同时冲同一堆掉落物 | 拾取按"最近的值得捡的掉落物"逐个分配，没有全局排队；密集刷怪时属正常表现 |
+| Mobs never pick anything up | Whether `placement.enabled` and `pickup.enabled` are both `true`; whether the world / mob filters exclude the mob; whether `pickup.only-equipped` is on and the mob failed the gate |
+| Mobs pick up blocks but never place | Whether the backpack is really non-empty (`/mobinteract inspect`); whether `placement.max-per-chase` is used up; whether it is in placement cooldown; whether it has a chase target |
+| The main hand is always occupied, so pickaxes are ignored | A pickaxe is dropped back on the ground while the main hand is full; clear the main hand, or stop other items from occupying it |
+| Sand and gravel sit at the mob's feet, untouched | Expected: gravity blocks are never picked up |
+| The kinds in a mob's backpack look odd | The `weight` of `entries` drives the draw; high-weight entries show up often |
+| Picked-up blocks "disappear after a while" | Unload and reload re-rolls the backpack — see Section 10 |
+| Many mobs charge the same drop pile | Pickup assigns drops one at a time by nearest "worth picking up" item; there is no global queue, so this is normal under dense spawning |
 
-需要看具体数值时，`/mobinteract status` 会打印世界 / 生物筛选、放置上限与拾取配置的摘要；`/mobinteract inspect` 看准星附近的怪物能看到它的背包条目、主手镐子、单次追击已放置数与最近行为。命令与权限见 [命令与权限](Commands)，文本措辞在 `message.yml` 里改。
+For live numbers, `/mobinteract status` prints a summary of the world / mob filters, placement limits and pickup configuration, while `/mobinteract inspect` shows a mob near your crosshair together with its backpack entries, its main-hand pickaxe, placements made in the current chase and its most recent behaviour. See [Commands](Commands) for the commands and permissions; wording lives in `message.yml`.
 
 ---
 
-## 相关页面
+## Related pages
 
-- [放置与搭路](Placement)——背包里的方块最终怎么变成楼梯、柱子和桥
-- [出生装备闸门](Equip-and-Messages)——`equip.yml` 的 `chance` 与"带镐子 + 带方块"的合计比例
-- [挖掘](Mining)——主手镐子的材质与速度，以及为什么挖掘期间不搭路
-- [命令与权限](Commands)——`/mobinteract status|inspect|reload`
-- [常见问题](FAQ)——怪物不动作、配置不生效一类的通用排查
+- [Placement](Placement) — how blocks in the backpack become stairs, pillars and bridges
+- [Equip and Messages](Equip-and-Messages) — `chance` in `equip.yml` and the combined "pickaxe + blocks" share
+- [Mining](Mining) — pickaxe materials and speed, and why no path building happens while mining
+- [Commands](Commands) — `/mobinteract status|inspect|reload`
+- [FAQ](FAQ) — general troubleshooting for "the mob does nothing" and "the config has no effect"

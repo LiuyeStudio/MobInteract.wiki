@@ -1,1 +1,1 @@
-**MobInteract** · QQ 群 **995974858** · [仓库](https://github.com/LiuyeStudio/MobInteract) · [Releases](https://github.com/LiuyeStudio/MobInteract/releases) · [Issues](https://github.com/LiuyeStudio/MobInteract/issues) · [English wiki](Home-en)
+**MobInteract** · QQ 群 **995974858** · [Repository](https://github.com/LiuyeStudio/MobInteract) · [Releases](https://github.com/LiuyeStudio/MobInteract/releases) · [Issues](https://github.com/LiuyeStudio/MobInteract/issues) · [English](Home) | [简体中文](Home-zh)

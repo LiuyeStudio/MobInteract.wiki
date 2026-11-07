@@ -1,64 +1,64 @@
 # MobInteract Wiki
 
-**简体中文** | [English](Home-en)
+[简体中文](Home-zh) | **English**
 
-> 让**人形怪物**会挖方块、会自己搭路接近高处或远处的目标、会主动捡地上的方块和镐子。
+> Gives **humanoid mobs** the ability to mine blocks, build their own path toward targets they could never reach, and pick up blocks and pickaxes off the ground.
 
 ![MobInteract](https://img.shields.io/badge/Minecraft-1.21.8%20~%2026.x-green) ![Folia](https://img.shields.io/badge/Folia-supported-brightgreen)
 
-## 这是什么
+## What this is
 
-原版怪物遇到"过不去"的地形只会绕路，绕不过去就干站着。MobInteract 给僵尸、骷髅、卫道士这类人形怪物补上两种能力：
+Vanilla mobs detour around terrain they cannot cross — and when no detour exists, they just stand there. MobInteract adds two abilities to humanoid mobs such as zombies, skeletons and vindicators:
 
-- **挖掘**：主手有镐子时，挖掉挡路的方块、头顶的方块，或者目标脚下 / 自己脚下的方块。
-- **搭路**：从出生时抽到的"方块背包"里取方块，搭楼梯、垫高、搭桥，追到高台或对岸的目标。
+- **Mining** — with a pickaxe in hand, break the block in its way, the block above its head, or the block under its target's or its own feet.
+- **Building** — take blocks from the stock it was given at spawn to build stairs, pillar up or bridge across, reaching a target on a ledge or across a ravine.
 
-再加一个便利功能：
+Plus one convenience feature:
 
-- **拾取**：走向地上的掉落物，方块进背包、镐子进主手。
+- **Pickup** — walk to dropped items; blocks go into the stock, pickaxes into the main hand.
 
-它只是原版 AI 之上多出来的两个更高优先级行为，**不替换**原版寻路：原版的索敌、跳跃、绕路照旧工作，村民和流浪商人默认不接管。
+These are just two extra higher-priority behaviours layered on top of the vanilla AI. Vanilla **pathfinding is not replaced**: targeting, jumping and detouring keep working, and villagers and wandering traders are not taken over by default.
 
-## 三步上手
+## Three steps
 
-1. 从 [Releases](https://github.com/LiuyeStudio/MobInteract/releases) 下载 `MobInteract-x.y.z.jar`，丢进 `plugins/`，重启服务器。
-2. 进游戏敲 `/mobinteract status` 看配置摘要；敲 `/mobinteract inspect` 并把准星对准一只僵尸，看它此刻在想什么。
-3. 想调手感就改 `plugins/MobInteract/` 下的 yml，`/mobinteract reload` 立即生效。
+1. Download `MobInteract-x.y.z.jar` from [Releases](https://github.com/LiuyeStudio/MobInteract/releases), drop it into `plugins/` and restart.
+2. In game run `/mobinteract status` for a summary; aim at a zombie and run `/mobinteract inspect` to see what it is thinking right now.
+3. To tune the feel, edit the yml files in `plugins/MobInteract/` and run `/mobinteract reload`.
 
-> 只要怪物带了镐子（默认 10% 的怪物天生带，`equip.yml` 可调）就会挖；想要"每只都会挖"就把出生装备概率调到 1.0。
+> A mob only mines if it carries a pickaxe (10% of mobs are born with one by default; see `equip.yml`). Want every mob to dig? Set the spawn-equipment chance to 1.0.
 
-## 文档目录
+## Documentation
 
-| 页面 | 你会在这里找到 |
+| Page | What you will find |
 | --- | --- |
-| [安装、升级与卸载](Installation) | 装在哪、装完怎么验证、从旧版本升级、卸载时插件清理什么 |
-| [挖掘](Mining) | 五条触发规则、可及范围、耗时公式与换算表、工具门槛、`mining.yml` 全部配置键 |
-| [放置搭路](Placement) | 什么时候搭、楼梯 / 垫高 / 搭桥各自的效果、不乱放规则、`placement.*` 与条目格式 |
-| [方块背包与拾取](Backpack-and-Pickup) | 背包怎么抽、数量怎么分配、捡什么不捡什么 |
-| [出生装备、玩家文本与追杀优先](Equip-and-Messages) | `equip.yml` 嵌套概率换算、`message.yml` 占位符与颜色、`targeting.yml` |
-| [命令、权限与行为总览](Commands) | 命令细节与权限节点、生物 / 世界筛选、Folia 注意事项、BlockLocker 共存 |
-| [常见问题与已知限制](FAQ) | "怪物不动 / 不挖 / 不搭 / 不捡"怎么查，各种以为坏了的情况 |
-| [更新日志](Changelog) | 每个版本改了什么、升级要动哪个配置 |
+| [Installation, Upgrade and Removal](Installation) | Where to put the jar, how to verify it works, upgrading, cleanup on removal |
+| [Mining](Mining) | The five trigger rules, reach, break-time formula and conversion table, tool requirements, every `mining.yml` key |
+| [Building Paths (Placement)](Placement) | When it builds, what stairs / pillar / bridge do, anti-spam rules, `placement.*` and entry format |
+| [Block Backpack and Item Pickup](Backpack-and-Pickup) | How the stock is rolled, how counts are split, what is picked up and what is not |
+| [Birth Equipment, Messages and Player Targeting](Equip-and-Messages) | Nested `equip.yml` probabilities, `message.yml` placeholders and colours, `targeting.yml` |
+| [Commands, Permissions and Behaviour Overview](Commands) | Command details and permission nodes, mob / world filters, Folia notes, BlockLocker coexistence |
+| [FAQ and Known Limitations](FAQ) | Debugging "it won't move / mine / build / pick up", and the "looks broken but isn't" cases |
+| [Changelog](Changelog) | What changed in each version and which setting to touch when upgrading |
 
-英文版从 **[English home](Home-en)** 进入。
+Chinese documentation starts at **[简体中文首页](Home)**.
 
-## 兼容性一览
+## Compatibility
 
-| 项目 | 说明 |
+| Item | Details |
 | --- | --- |
-| 服务端 | Paper / Purpur / Canvas / Folia，**1.21.8 ~ 26.x** |
-| JDK | 25 及以上 |
-| 前置 | 无。BlockLocker 是软依赖，装了才会跳过它保护的容器与门 |
-| 客户端 | 不需要装任何东西 |
+| Server | Paper / Purpur / Canvas / Folia, **1.21.8 – 26.x** |
+| JDK | 25 or newer |
+| Dependencies | None. BlockLocker is a soft dependency: only when present does the plugin skip its protected containers and doors |
+| Client | Nothing to install |
 
-## 相关链接
+## Links
 
-- **[QQ 群：995974858](https://qm.qq.com/q/995974858)**（流叶科技工作室︱官方交流群）
-- [源码仓库说明与下载](https://github.com/LiuyeStudio/MobInteract)
+- **[QQ group: 995974858](https://qm.qq.com/q/995974858)** (LiuyeStudio official, Chinese)
+- [Repository and downloads](https://github.com/LiuyeStudio/MobInteract)
 - [Releases](https://github.com/LiuyeStudio/MobInteract/releases)
-- [问题反馈](https://github.com/LiuyeStudio/MobInteract/issues)
-- [Apache-2.0 许可](https://github.com/LiuyeStudio/MobInteract/blob/main/LICENSE)
+- [Issue tracker](https://github.com/LiuyeStudio/MobInteract/issues)
+- [Apache-2.0 license](https://github.com/LiuyeStudio/MobInteract/blob/main/LICENSE)
 
 ---
 
-[← 返回仓库](https://github.com/LiuyeStudio/MobInteract)
+[← Back to the repository](https://github.com/LiuyeStudio/MobInteract)

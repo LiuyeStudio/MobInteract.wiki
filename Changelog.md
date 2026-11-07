@@ -1,120 +1,120 @@
-# 更新日志
+# Changelog
 
-**简体中文** | [English](Changelog-en)
+[简体中文](Changelog-zh) | **English**
 
-> [← 返回目录](Home)
+> [← Back to the index](Home)
 
-这一页只回答服主关心的两个问题：**这个版本到底变了什么**，以及 **我升级时要动哪个配置**。安装步骤见 [安装与配置](Installation)；某个键的完整含义见对应的功能页面。
+This page answers the two questions a server owner actually has: **what changed in this version**, and **which setting do I need to touch when I upgrade**. For setup steps see [Installation](Installation); for the full meaning of any single key, see the page for that feature.
 
-## 版本一览
+## At a glance
 
-| 版本 | 一句话概括 | 升级压力 |
+| Version | In one line | Upgrade effort |
 | --- | --- | --- |
-| **1.2.1** | 修掉"在 Paper / Purpur 26.2 这类服务端上首次启动就加载失败"，一个 jar 通吃 1.21.8 ~ 26.x | 换 jar 即可，不用改配置 |
-| **1.2.0** | 新增两份配置文件（`message.yml`、`equip.yml`）、优先追杀玩家、挖自己脚下与挖头顶；同时修了一批挖掘和铺路的手感问题 | 建议手动对齐 4 个默认值，详见下文 |
+| **1.2.1** | Fixes "fails to load on first start on Paper / Purpur 26.2 and similar"; one jar now loads on 1.21.8 ~ 26.x | Swap the jar, change no settings |
+| **1.2.0** | Two new config files (`message.yml`, `equip.yml`), player chase priority, mining under itself and mining the ceiling; plus a batch of mining and bridging feel fixes | Align 4 defaults by hand — see below |
 
-如果你只想尽快跑起来：先看 [1.2.1](#121兼容性修复) 的"升级步骤"换掉 jar，再回到 [1.2.0](#120功能与手感) 的默认值表按需调整。
+If you just want it running: do the [1.2.1](#121-compatibility-fix) swap first, then come back to the [1.2.0](#120-features-and-feel) defaults table.
 
 ---
 
-## 1.2.1（兼容性修复）
+## 1.2.1 (compatibility fix)
 
-> **升级建议**：直接替换 jar，**不需要改任何配置文件**。如果你之前因为"插件在 `/plugins` 里是红色"而放弃了 26.x 之前的服务端，现在可以重新装上。
+> **Upgrade advice**: replace the jar and **change nothing in your config**. If you gave up on pre-26.3 servers because the plugin showed up red in `/plugins`, it is worth trying again.
 
-### 这个版本修的是"装不上"，不是"用不好"
+### This release fixes "it will not install", not "it does not behave well"
 
-1.2.0 在 Paper / Purpur **26.2** 等较老服务端上，首次启动就会加载失败。表现很好认：
+On Paper / Purpur **26.2** and similar servers, 1.2.0 failed at the very first start. The symptoms are easy to recognise:
 
-- 控制台出现 `Could not load plugin ... InvalidPluginException: Unsupported API version 26.3`；
-- `/plugins` 里本插件显示为红色、未启用；
-- 事后想用 PlugMan 手动 `load` 补救，也只会得到 `That file is not a valid plugin` 或 `Plugin didn't load any plugin providers?`。
+- the console shows `Could not load plugin ... InvalidPluginException: Unsupported API version 26.3`;
+- the plugin appears red and disabled in `/plugins`;
+- a later manual PlugMan `load` only returns `That file is not a valid plugin` or `Plugin didn't load any plugin providers?`.
 
-根因和你自己的配置无关：jar 里声明的 API 版本被写死成了 `26.3`，而服务端在开机扫描阶段就会直接拒绝"比自己还新"的声明，根本走不到读配置那一步。
+The cause has nothing to do with your configuration: the API version declared inside the jar was hard-coded to `26.3`, and the server rejects a declaration newer than itself during the startup scan, before it ever reads a config file.
 
-1.2.1 把声明改成 `api-version: 1.21.8`，**同一个 jar 可以在 1.21.8 ~ 26.x 上加载**。最低支持版本仍是 **1.21.8**——更旧的服务端缺少本插件依赖的寻路与调度能力，不是配置能绕过的。
+1.2.1 declares `api-version: 1.21.8` instead, so **the same jar loads on 1.21.8 ~ 26.x**. The minimum supported version is still **1.21.8** — older servers lack the pathfinding and scheduling capabilities the plugin relies on, and no setting can work around that.
 
-### 修复清单
+### What was fixed
 
-| 现象 | 服主能理解的根因 | 现在的行为 |
+| What you saw | Root cause, in server-owner terms | What happens now |
 | --- | --- | --- |
-| 在 Paper / Purpur **26.2** 上首次启动即加载失败，报 `InvalidPluginException: Unsupported API version 26.3`；`/plugins` 里红色；PlugMan 事后 `load` 也无效 | jar 里声明的 API 版本写死成 `26.3`，服务端开机扫描时直接拒绝比自己新的声明 | 声明改为 `api-version: 1.21.8`，一个 jar 在 1.21.8 ~ 26.x 全部可加载；最低支持 **1.21.8** |
-| 同一次加载失败中，还有一处只在新版服务端（26.3）才提供的寻路入口被直接调用，老服务端上找不到它 | 那段代码假设"服务端一定有这个新接口"，1.21.8 上没有 | 改为**先探测服务端有没有这个能力**，缺了就退回旧做法，新旧服务端都能跑 |
-| 第一只怪物的行为挂载失败之后，**整场运行期所有怪物都不再行动**；只有 `/plugman reload` 之后才恢复（症状：reload 一次就好了） | 插件把"这一次没挂上"（区块正在卸载、实体正要被移除这类临时状况）误判成"这个服务端不支持接管怪物"，判过一次就永久关闭、不再重试 | 只有服务端**真的不支持**时才永久关闭；临时失败只在控制台提示一次，后续怪物继续尝试挂载 |
-| 控制台被 `[diag]` 开头的调试日志刷屏 | 1.2.0 调试期留下的临时日志 | 已删除 |
+| First start on Paper / Purpur **26.2** failed to load, reporting `InvalidPluginException: Unsupported API version 26.3`; red in `/plugins`; a later PlugMan `load` did not help either | The API version declared in the jar was hard-coded to `26.3`, so the server rejected a declaration newer than itself during the startup scan | The declaration is now `api-version: 1.21.8`; one jar loads on 1.21.8 ~ 26.x. Minimum supported version: **1.21.8** |
+| In the same failure, one code path called a pathfinding entry point that only newer servers (26.3) provide, which older servers do not have | That code assumed "every server has this new interface"; 1.21.8 does not | It now **probes the server for the capability first** and falls back to the older approach when it is missing, so both old and new servers work |
+| After the first mob failed to attach its behaviour, **no mob behaved for the rest of the run**; only `/plugman reload` brought it back (the tell-tale symptom: it works again after a reload) | The plugin treated "this one attempt failed" (a transient situation such as a chunk unloading or an entity about to be removed) as "this server cannot take over mobs", latched that verdict permanently and stopped retrying | Only a server that **genuinely does not support it** is disabled permanently; a transient failure warns once in the console and later mobs keep being tried |
+| The console was flooded with debug lines starting with `[diag]` | Temporary logging left over from 1.2.0 debugging | Removed |
 
-### 升级步骤
+### Upgrade steps
 
-1. 停服，用 1.2.1 的 jar 覆盖旧 jar（文件名不变）。
-2. 启动，确认 `/plugins` 里本插件是绿色。
-3. 跑一次 `/mobinteract status`，确认能正常输出。
-4. 想验证"怪物真的被接管了"：`forceload` 一块区域、`summon` 一只怪，再看 `/mobinteract status` 里的"已知怪物状态"计数是否上涨——上涨即挂载成功。
+1. Stop the server and overwrite the old jar with the 1.2.1 jar (the file name is unchanged).
+2. Start the server and confirm the plugin is green in `/plugins`.
+3. Run `/mobinteract status` once and confirm it prints normally.
+4. To prove mobs are really being taken over: `forceload` an area, `summon` a mob, then check that the "known mob state" count in `/mobinteract status` goes up — a rising count means the behaviour attached successfully.
 
-配置文件、权限、命令语法在 1.2.1 里**没有任何变化**，旧配置可以直接用。
+Config files, permissions and command syntax are **unchanged** in 1.2.1; your existing configs work as they are.
 
 ---
 
-## 1.2.0（功能与手感）
+## 1.2.0 (features and feel)
 
-> **升级建议**：把 `break-time.hard-cap-seconds` 改成 **180.0**、`placement.max-per-chase` 改成 **32**；如果你的 `placement.yml` 里还是旧值 `block-lifetime-seconds: 60`，改成 **15**。首次启动会自动生成 `equip.yml` 与 `message.yml`，建议打开看一眼。
+> **Upgrade advice**: set `break-time.hard-cap-seconds` to **180.0** and `placement.max-per-chase` to **32**; if your `placement.yml` still has the old `block-lifetime-seconds: 60`, change it to **15**. `equip.yml` and `message.yml` are generated automatically on first start — open them once and have a look.
 
-### 新增
+### Added
 
-| 内容 | 对服主意味着什么 |
+| Item | What it means for you |
 | --- | --- |
-| `message.yml` | 所有发给玩家的文本（`/mobinteract status` / `inspect` / `reload`）都能自己改了：支持 `&` 颜色码、`{占位符}`、YAML 列表写多行；某个键没写就回落到内置默认值，删键不会报错。`reload` 会一并重载它，并在回复里报告读到了多少条消息 |
-| `equip.yml` | 出生装备的**总闸门**：`chance` 默认 **0.10**，`worlds` 可以按世界名单独覆盖（不区分大小写）。闸门之内再按 `tool.give.chance` / `backpack.chance` 细分"带镐子"和"带方块"的比例 |
-| `/mobinteract status` | 新增「出生装备」一行，直接显示当前生效的概率，以及按世界覆盖了几条 |
-| `trigger.dig-below-self` | 目标在下方且就在附近时，怪物会挖掉**自己脚下**那一格掉下去继续追，而不是站在坑边干等（默认开） |
-| `trigger.ceiling-blocked` | 头顶被挡死时先挖掉那一格，而不是反复换列找路（默认开） |
-| `debug` | 挖掘调试日志开关（默认关），排查"为什么这只怪不挖"时再打开 |
-| 临时方块续期 | 临时方块到期时，如果上面正站着生物，就自动再延一个完整周期，不会再在脚下突然消失让人掉下去 |
-| `targeting.yml` | **优先追杀玩家**：附近有能追的玩家时，把目标切成最近的玩家（16 格内、每 10 tick 检查一次、已经在追玩家时不来回换、可选要求视线） |
-| BlockLocker 兼容 | 自动识别 BlockLocker，被它保护的箱子 / 门 / 活板门既不挖也不炸；插件启动时会等 BlockLocker 先就绪 |
-| `pickup.only-equipped` | 只有通过出生装备闸门的怪物才会捡地上的东西，保证"带镐子 + 带方块"的怪物**合计**比例不超过 `equip.chance` |
-| 卸载清理兜底 | 卸载 / 关服时先把待清理方块写进 `pending-blocks.txt` 再删，下次启动再清一遍；即使进程被强杀也不会留下永久残留 |
+| `message.yml` | Every text sent to players (`/mobinteract status` / `inspect` / `reload`) is now yours to edit: `&` colour codes, `{placeholders}`, multi-line YAML lists. A missing key falls back to the built-in default, so deleting one never breaks anything. `reload` reloads it too and reports how many messages it read |
+| `equip.yml` | The **master gate** for spawn equipment: `chance` defaults to **0.10**, and `worlds` can override it per world name (case-insensitive). Inside the gate, `tool.give.chance` / `backpack.chance` split the share of "carries a pickaxe" versus "carries blocks" |
+| `/mobinteract status` | A new "spawn equipment" line showing the effective chance and how many per-world overrides are in effect |
+| `trigger.dig-below-self` | When the target is below and nearby, the mob mines **the block under itself** and drops down to keep chasing instead of waiting at the edge (on by default) |
+| `trigger.ceiling-blocked` | When the ceiling blocks the way, the mob mines that block away first instead of repeatedly switching columns (on by default) |
+| `debug` | Mining debug logging (off by default) — turn it on when investigating "why is this mob not mining" |
+| Temporary-block renewal | When a temporary block expires and a creature is standing on it, it is renewed for a full cycle, so it no longer vanishes from under their feet |
+| `targeting.yml` | **Player chase priority**: when a chaseable player is nearby, the target switches to the nearest player (within 16 blocks, checked every 10 ticks, never swapped back and forth while already chasing a player, line of sight optionally required) |
+| BlockLocker compatibility | BlockLocker is detected automatically; chests / doors / trapdoors it protects are neither mined nor blown up, and the plugin waits for BlockLocker to be ready at startup |
+| `pickup.only-equipped` | Only mobs that passed the spawn-equipment gate pick items up, keeping the **combined** share of "pickaxe + blocks" mobs at or under `equip.chance` |
+| Uninstall cleanup fallback | On uninstall / shutdown, blocks still awaiting cleanup are written to `pending-blocks.txt` before being deleted, and the next start cleans up again — even a hard kill leaves nothing permanent behind |
 
-### 默认值变化
+### Default changes
 
-**这是升级时唯一需要你动手的地方。** 升级不会覆盖你已有的配置文件：文件里**显式写了的值以文件为准**，只有"还用着旧默认值 / 根本没写"的项才按新默认运行。下面这张表是"新装"的默认值，以及为什么变。
+**This is the only part of the upgrade that may need your hands.** Upgrading never overwrites your existing config files: a value **you explicitly wrote stays as written**, and only keys still on the old default (or not present at all) run with the new default. The table below lists what a fresh install gets, and why it changed.
 
-| 配置 | 新默认 | 旧默认 | 为什么改 |
+| Config | New default | Old default | Why |
 | --- | --- | --- | --- |
-| `break-time.multiplier` | **4.0** | 2.0 | 挖掘速度减半，怪物不再像开了加速一样瞬间掏空一面墙 |
-| `break-time.hard-cap-seconds` | **180.0** | 45 | 旧值会把黑曜石这类硬方块判成"挖不动"而放弃；被跳过的材质会在控制台提示一次 |
-| `placement.block-lifetime-seconds` | **15** | 60 | 配合"有人站着就续期"使用：方块活得短、但需要时不会消失，地图上残留更少 |
-| `placement.max-per-chase` | **32** | 10 | 旧值会让长桥 / 高柱搭到一半就停手；`config-version < 2` 且值仍是 10 时，按 32 运行并在控制台告警 |
-| `tool.give.chance` / `backpack.chance`（内置兜底） | 0.8 / 0.65 | — | 与随包发布的 yml 对齐，只在你把这两个键删掉时才生效 |
+| `break-time.multiplier` | **4.0** | 2.0 | Halves the mining speed, so a mob no longer hollows out a wall as if it were on fast-forward |
+| `break-time.hard-cap-seconds` | **180.0** | 45 | The old value made the plugin give up on hard blocks such as obsidian, calling them "cannot be mined"; skipped materials produce one console notice |
+| `placement.block-lifetime-seconds` | **15** | 60 | Meant to pair with "renew while someone stands on it": blocks live briefly but never disappear when needed, leaving less litter in the world |
+| `placement.max-per-chase` | **32** | 10 | The old value made long bridges / tall pillars stop halfway; with `config-version < 2` and a value of 10 it runs as 32 and warns in the console |
+| `tool.give.chance` / `backpack.chance` (built-in fallbacks) | 0.8 / 0.65 | — | Aligned with the bundled yml; only effective if you delete those keys |
 
-**一个例外要说清楚**：`placement.max-per-chase` 是唯一会"替你改行为"的项。若你的 `placement.yml` 里 `config-version` 小于 2、且 `max-per-chase` 还是旧默认 10，插件会按 32 运行并告警——因为 10 基本可以确定是没改过的旧值。你自己写的其他数值一律尊重。
+**One exception, stated plainly**: `placement.max-per-chase` is the only value that changes behaviour on your behalf. If your `placement.yml` has `config-version` below 2 and `max-per-chase` is still the old default 10, the plugin runs with 32 and warns — because 10 is almost certainly an untouched leftover. Every other number you wrote yourself is respected.
 
-### 修复
+### Fixes
 
-| 你看到的现象 | 以前为什么会这样 | 现在 |
+| What you saw | Why it used to happen | Now |
 | --- | --- | --- |
-| 长挖掘每 3 秒被掐断重来，黑曜石尤其明显 | 判断"挖掘是否卡住"的时间戳只在开始那一刻记了一次，之后进度在走也没刷新，于是被当成卡死 | 进度推进时会刷新判定，长挖掘能一口气挖完 |
-| 破坏任务刚提交就立刻判超时，怪物空挥一下就走 | 记录"本次破坏从何时开始"的值从没被填过，超时判定永远成立 | 起始时间正确记录，不再瞬间超时 |
-| 到期的临时方块不消失，或者记录莫名丢失 | 到期时先删记录再判断区块是否加载，区块没加载就等于白删；清扫时区块提交失败也没重试 | 改成"到期时间表 + 定期清扫 + 失败重试"，到期方块一定会被清掉 |
-| 怪物对着围栏干站着不挖 | 只按"斜前一格"判断前方有没有障碍，站在方块拐角时正好漏判 | 两条水平轴分别检查，贴墙、拐角都能识别 |
-| 平地上边走边铺路，一路留下方块桥 | 前方落差只要不超过 3 格也当成"沟"去搭桥 | 落差小的直接走下去，只有更深的沟才搭桥 |
-| 头顶被挡时反复换列，来回横跳不干活 | 没有"先把头顶那格挖掉"这条路径 | 有镐子就先挖掉头顶那一格；挖掘与放置互斥，挖掘期间持续盯着目标方块 |
-| 出生装备的怪物比例明显高于 `equip.chance` | 有一条发放装备的路径没经过总闸门 | 闸门结果在怪物被接管时就定下来，之后任何路径都遵守 |
-| 配置里有两个键改了没反应 | `approach.start-distance` / `approach.timeout-ticks` 一直被读取，但从来没有行为真正使用它们 | 这两个键已移除，配置里留着也不再生效（可以删掉） |
+| Long mining was cut off and restarted every 3 seconds, obsidian most of all | The "is mining stuck" timestamp was recorded once at the start and never refreshed as progress advanced, so a working job looked stuck | The check is refreshed as progress advances, so long jobs finish in one go |
+| A block-breaking task was judged timed out the instant it was submitted, and the mob swung once and walked off | The value recording when the current break started was never filled in, so the timeout check was always true | The start time is recorded correctly and nothing times out instantly |
+| Expired temporary blocks never disappeared, or their records were mysteriously lost | Expiry deleted the record before checking whether the chunk was loaded (so the deletion was wasted), and a failed sweep submission was never retried | An expiry table plus periodic sweeping plus retries — an expired block is always cleaned up |
+| Mobs stood uselessly in front of a fence without mining | Obstacles ahead were only checked "one block diagonally", which misses the case of standing at a corner | Both horizontal axes are checked separately, so walls and corners are recognised |
+| Mobs paved the ground while walking across flat terrain, leaving a trail of blocks | Any drop of up to 3 blocks counted as a gap worth bridging | Small drops are simply walked down; only deeper gaps get a bridge |
+| With the ceiling blocked, mobs switched columns over and over without doing any work | There was no path for "mine the block above first" | With a pickaxe they mine that block away first; mining and placing are mutually exclusive, and the mob keeps staring at the target block while mining |
+| Far more mobs had spawn equipment than `equip.chance` allowed | One code path handed out equipment without passing the master gate | The gate result is decided when the mob is taken over, and every path honours it afterwards |
+| Two config keys changed nothing no matter what you set | `approach.start-distance` / `approach.timeout-ticks` were read but never used by any behaviour | Both keys are gone; leaving them in the file does nothing (you can delete them) |
 
-### 升级时要注意
+### Upgrade notes
 
-- `equip.yml` / `message.yml` **首次启动自动生成**，不需要手动创建；想改文案就改 `message.yml`，改完 `/mobinteract reload`。
-- 旧的 `placement.yml` 会被识别（`config-version` 小于 2），**你的文件不会被改写**，只在运行时套用新默认值。
-- 如果你的服上装了 BlockLocker，升级后建议实测一次：拿被保护的箱子让怪物去挖，确认它不动手。
-- 想让"怪物拿镐子挖矿"整体更克制，调 `equip.yml` 的 `chance`（默认 0.10）；想让单个怪物更勤劳，调 `break-time.multiplier`（默认 4.0，数值越大越慢）。
+- `equip.yml` / `message.yml` are **created automatically on first start** — do not create them by hand. To change wording, edit `message.yml` and run `/mobinteract reload`.
+- An older `placement.yml` is recognised (`config-version` below 2) and **your file is not rewritten**; the new defaults are only applied at runtime.
+- If you run BlockLocker, test it once after upgrading: send a mob at a protected chest and confirm it does not touch it.
+- To make "mobs with pickaxes mining" rarer overall, lower `chance` in `equip.yml` (default 0.10). To make an individual mob work faster or slower, adjust `break-time.multiplier` (default 4.0 — higher is slower).
 
 ---
 
-## 相关页面
+## Related pages
 
-- [安装与配置](Installation) —— 从零安装、升级前备份、配置文件在哪
-- [挖掘行为](Mining) —— `mining.yml` 全部键、镐子要求、黑名单
-- [放置与搭路](Placement) —— `placement.yml` 全部键、临时方块、桥梁与垫高
-- [背包与拾取](Backpack-and-Pickup) —— `pickup.only-equipped` 与掉落物筛选
-- [装备与消息文本](Equip-and-Messages) —— `equip.yml` 出生装备闸门、`message.yml` 文案
-- [命令与权限](Commands) —— `/mobinteract status` / `inspect` / `reload`
-- [常见问题](FAQ) —— 插件显示红色、怪物不动手、方块不消失
+- [Installation](Installation) — install from scratch, back up before upgrading, where the configs live
+- [Mining](Mining) — every key in `mining.yml`, pickaxe requirements, blacklists
+- [Placement](Placement) — every key in `placement.yml`, temporary blocks, bridges and pillaring
+- [Backpack and Pickup](Backpack-and-Pickup) — `pickup.only-equipped` and item filtering
+- [Equipment and Messages](Equip-and-Messages) — the `equip.yml` gate and `message.yml` wording
+- [Commands](Commands) — `/mobinteract status` / `inspect` / `reload`
+- [FAQ](FAQ) — plugin shows red, mobs will not mine, blocks will not disappear

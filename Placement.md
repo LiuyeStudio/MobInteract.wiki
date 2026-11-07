@@ -1,154 +1,154 @@
-# 放置搭路
+# Building Paths (Placement)
 
-**简体中文** | [English](Placement-en)
+[简体中文](Placement-zh) | **English**
 
-> [← 返回目录](Home)
+> [← Back to the index](Home)
 
-怪物追你到悬崖边，然后从怀里掏出一块圆石垫在脚下——这就是放置行为。被接管的僵尸、骷髅、灾厄村民、猪灵、女巫会用一个**虚拟方块背包**里的材料自己搭路：搭楼梯、垫柱子、铺桥。
+A mob chases you to the edge of a ravine, then pulls a cobblestone out of nowhere and puts it under its feet — that is the placement behaviour. Taken-over zombies, skeletons, illagers, piglins and witches build their own path out of a **virtual block backpack**: they lay stairs, pillar up, or bridge a gap.
 
-这一页讲清楚四件事：它**什么时候动手**、**三种搭法各自怎么判定**、**为什么大多数时候它什么都不放**，以及所有 `placement.*` 键和 `entries` 条目怎么写。
+This page covers four things: **when** a mob starts placing, **how each of the three builds is decided**, **why it usually places nothing at all**, and every `placement.*` key plus how to write `entries`.
 
-## 一眼看懂
+## At a glance
 
-| 情况 | 它会做什么 | 消耗方块 |
+| Situation | What it does | Blocks used |
 | --- | --- | --- |
-| 目标在前面，只高 1 格，或脚下本来就有路 | 直接走上去 | 不消耗 |
-| 目标在前上方，横向 ≥ 4 格，高度差 2 格以上、不到 8 格 | 搭楼梯：一级同时前进一格、抬高一级 | 每级 1 块 |
-| 目标很高（高度差 ≥ 8 格），或就在自己正上方 | 原地垫高：先找一列空列，再逐格往上叠 | 每格 1 块 |
-| 目标在沟对面，或需要先升到同一高度 | 先垫高到目标高度，再横向搭桥 | 每格 1 块 |
-| 目标明显更低，前方是深沟 | 往下搭一格，正好一步落差 | 1 块 |
-| 平地上追人、只差一两格 | 什么都不放，交给原版寻路 | — |
+| The target is ahead, only 1 block higher, or the ground ahead is already solid | Walks up directly | None |
+| The target is ahead and above, horizontally ≥ 4 blocks away, height difference 2 or more but under 8 | Builds stairs: one level forward and one level up at a time | 1 per step |
+| The target is much higher (≥ 8 blocks), or straight above | Pillars up in place: finds a clear column first, then stacks | 1 per block |
+| The target is across a gap, or it must first rise to the same height | Pillars up to the target's height, then bridges sideways | 1 per block |
+| The target is clearly lower and a deep gap lies ahead | Builds one block down — exactly a one-block drop | 1 |
+| A flat chase, only a block or two of difference | Places nothing, leaves it to vanilla pathfinding | — |
 
-## 什么时候会放置
+## When placement happens
 
-四个前提要同时满足：
+Four prerequisites must hold at the same time:
 
-1. **有追击目标**。默认只认当前 AI 的追击对象；`placement.vertical-aggro: true`（默认）时，如果上方 16 格内有**可见的生存 / 冒险模式玩家**而怪物还没索敌，它会主动锁定——垫高逻辑要靠这一条才生效。
-2. **背包非空**。要么出生时抽到了背包（`backpack.chance`，默认 `0.65`），要么是拾取攒下来的方块（见 [背包与拾取](Backpack-and-Pickup)）。
-3. **本次追击没放满** `placement.max-per-chase`（默认 `32`），并且不在放置冷却中。
-4. **抽到的条目能用来搭路**。如果抽中的是 TNT / 水桶 / 熔岩桶，`placement.special-only-under-target: true`（默认）时它们**只放在目标所在的那一格**，完全不参与搭路——背包里只有功能方块时，它不会为了赶路铺桥。
+1. **A chase target exists.** By default only the current AI target counts; with `placement.vertical-aggro: true` (the default), if a **visible survival / adventure player** is within 16 blocks above and the mob has not aggroed yet, it locks on actively — the pillar logic depends on this.
+2. **The backpack is not empty.** Either the mob rolled a backpack at spawn (`backpack.chance`, default `0.65`), or it accumulated blocks through pickup (see [Backpack and Pickup](Backpack-and-Pickup)).
+3. **This chase has not used up** `placement.max-per-chase` (default `32`), and it is not in a placement cooldown.
+4. **The drawn entry can actually build a path.** If the entry is TNT, a water bucket or a lava bucket, with `placement.special-only-under-target: true` (the default) it is **placed only in the block the target occupies** and takes no part in path building — a mob whose backpack holds only functional entries will not lay a bridge to travel.
 
-真正触发放置的是两件事：**目标和自己在高度上有差**（上不去），或者**中间隔着沟 / 落差**（过不去）。
+What actually triggers placement is one of two things: **a height difference** it cannot climb, or **a gap / drop** it cannot cross.
 
-反过来说，以下情况它不会动手：
+Conversely, it stays put in these cases:
 
-| 情形 | 原因 |
+| Situation | Reason |
 | --- | --- |
-| 目标离得很近、高度差不超过 2 格 | 原版近战 / 跳跃就能解决，插不上手 |
-| 前方落差 ≤ 3 格 | 原版自己就能吃下 3 格落差，直接走下去更快 |
-| 前方或前方脚下是液体 | 液体一律回避，不搭桥也不搭楼梯 |
-| 正在挖掘 | 挖掘与放置互斥，挖掘期间不会启动新的搭路 |
-| 世界 / 生物被筛掉，或 `enabled: false` | 整个行为不生效 |
+| The target is close and at most 2 blocks higher | Vanilla melee / jumping already handles it |
+| The drop ahead is ≤ 3 blocks | Vanilla handles a 3-block drop by itself; walking down is faster |
+| The block ahead, or the block under the feet ahead, is a liquid | Liquids are always avoided — no bridge, no stairs |
+| It is currently mining | Mining and placement are mutually exclusive; no new path starts while mining |
+| The world / mob is filtered out, or `enabled: false` | The whole behaviour is off |
 
-## 先想清楚再放：策略优先级
+## Decide first, then place: strategy order
 
-每一步都按下面的顺序试，前一档能解决就不进下一档：
+Every decision walks this order and stops at the first level that works:
 
-**近战 → 上岸 → 抬高（楼梯 / 垫高）→ 搭桥 / 往下搭**
+**melee → get out of the water → ascend (stairs / pillar) → bridge / descend**
 
-| 条件 | 动作 |
+| Condition | Action |
 | --- | --- |
-| 横向 < 1 格，且目标不高出 2 格 | 不放置，交给原版近战 |
-| 自己泡在水里（脚所在格或它下面那格是液体） | 先走到附近干燥落脚点（不消耗方块）；**目标也在水里就直接游过去** |
-| 高度差 ≥ 2 格，横向 ≥ `stair-min-distance`（`4.0`），高度差 < `pillar-far-height`（`8`） | **搭楼梯** |
-| 高度差 ≥ `pillar-far-height`（`8`），或横向 ≤ `pillar-near-distance`（`2.0`） | **原地垫高** |
-| 其余情况（目标在沟对面、需要先升到同一高度） | 先垫高到目标高度，再**横向搭桥** |
-| 目标明显更低（`vertical-drop`，默认 `1.5`），前方是深沟 | **往下搭一格** |
+| Horizontal distance < 1 block and the target at most 2 blocks higher | No placement, leave it to vanilla melee |
+| The mob is in water (its foot block or the block below is a liquid) | Walk to a dry foothold nearby (consumes no blocks); **if the target is in water too, swim straight across** |
+| Height difference ≥ 2 blocks, horizontal ≥ `stair-min-distance` (`4.0`), height difference < `pillar-far-height` (`8`) | **Build stairs** |
+| Height difference ≥ `pillar-far-height` (`8`), or horizontal ≤ `pillar-near-distance` (`2.0`) | **Pillar up in place** |
+| Anything else (target across a gap, or the mob must first rise to its height) | Pillar up to the target's height, then **bridge sideways** |
+| The target is clearly lower (`vertical-drop`, default `1.5`) and a deep gap lies ahead | **Build one block down** |
 
-顺带说清楚两个边界：只高 1 格的一律交给原版跳跃，不搭楼梯也不垫高；`placement.bridge-max-length`（默认 `24`）之外的远目标既不搭桥也不搭楼梯，避免追一只远处的怪就铺一条天桥。
+Two boundaries worth spelling out: anything only 1 block higher is left to vanilla jumping (no stairs, no pillar), and targets beyond `placement.bridge-max-length` (default `24`) get neither a bridge nor stairs — so chasing one distant mob never paves a sky bridge.
 
-## 三种动作，各自怎么落方块
+## The three builds, block by block
 
-| 动作 | 方块放在哪 | 之后怎么走 |
+| Action | Where the block goes | What happens next |
 | --- | --- | --- |
-| 楼梯 | 身前、与脚同高的那一格（只沿水平差更大的那条轴） | 走到该格上方，跳上去同时前进一格 |
-| 垫高 | 自己脚下这一格 | 先抬高一格，再放方块；**不做朝向检查** |
-| 搭桥 | 前方脚下那一格（往下搭时再低一格） | 走到刚铺那格上方 |
-| 走过去 | 选定的垫高列 / 已经铺好的那格 | 只下寻路指令，不放方块 |
+| Stairs | The block at foot height in front (only along the dominant axis) | Moves onto the block above it, jumping up one level while advancing one block |
+| Pillar up | The block under its own feet | Rises one block first, then places; **no facing check** |
+| Bridge | The block under the feet ahead (one lower when descending) | Moves onto the block it just laid |
+| Walk | The chosen pillar column / an already-laid block | Issues a path order only, places nothing |
 
-细节：
+Details:
 
-- 水平方向永远只走**主轴向**（水平差大的那条轴），所以成品是一条楼梯、一根柱子、一条 L 形桥，不会散成一地小台阶。
-- 垫高列选定后会记在怪物身上，不会每几 tick 换一个落点；走不过去 / 放不下的列会记入「本次追击不再尝试」，再换一列。搜索范围由 `placement.lane-search-radius`（默认 `3`，`0` = 只看自己脚下）决定。
-- 垫高为什么不做朝向检查：低头看脚下会让怪物卡成反复转向失败，所以这一档故意跳过。
-- 条目在动作开始时**立即从背包扣除**（预留）；放置失败 / 位置被占 / 转不过去会退回，所以放置次数永远不会超过库存。
-- **建路很快**：楼梯 / 垫高 / 桥面每格之间只等约 **0.2 秒**；只有功能方块（TNT / 桶）才用 `placement.cooldown-seconds`（默认 `3.0`）。
-- 有背包的怪物会把当前方块一直拿在**副手**（数量 = 库存，主手留给镐子）；原本副手有物品时不会被覆盖，放在副手的物品掉落概率为 0。
-- 放置位置被同伴占住，或自己被挤出一格范围时，会**重新规划**（最多 4 次），而不是直接失败进冷却。
+- Horizontal movement always follows the **dominant axis** (the axis with the larger horizontal delta), so the result is one staircase, one pillar or one L-shaped bridge — never a scattering of little steps.
+- Once a pillar column is chosen it is remembered on the mob, so the landing spot does not change every few ticks; a column it cannot reach or place into is recorded as "do not retry during this chase" and another is picked. The search range comes from `placement.lane-search-radius` (default `3`, `0` = only the block under itself).
+- Why pillar-up skips the facing check: looking down at its feet locks the mob into repeated failed turns, so that step deliberately omits it.
+- The entry is **deducted from the backpack the moment the action starts** (reserved) and refunded if placement fails, the position is occupied, or the turn fails — so the number of placements never exceeds the stock.
+- **Path building is fast**: stairs / pillar / bridge deck wait only about **0.2 s** between blocks; only functional blocks (TNT / buckets) use `placement.cooldown-seconds` (default `3.0`).
+- A mob with a backpack keeps its current block in the **off hand** (amount = stock, the main hand stays reserved for the pickaxe); an existing off-hand item is never overwritten, and items held there have a drop chance of 0.
+- If the placement position is taken by a companion, or the mob is pushed out of the one-block range, it **re-plans** (at most 4 times) instead of failing straight into a cooldown.
 
-## 为什么不乱放
+## Why it does not place recklessly
 
-这张表就是「它为什么不帮我铺路」的答案：
+This table is the answer to "why won't it just pave the way for itself":
 
-| 情形 | 结果 |
+| Situation | Result |
 | --- | --- |
-| 前方已有现成台阶（只高 1 格），或前方脚下本来就有实地 | 直接走上去，不垫方块 |
-| 前方落差 ≤ 3 格 | 直接走下去，不铺路 |
-| 前方 / 前方脚下是液体 | 不搭楼梯、不铺桥 |
-| 前方是两格以上的墙 | 不硬搭，交给原版绕行或挖掘行为 |
-| 落点那一格里有任何生物（含追击目标） | 不放置；但「前方那一格站着目标」不算挡路（目标本身不计入占位判断） |
-| 头顶（脚上方第 2 格）被方块压着，挖掉就能继续垫 | 有镐子的怪物交给挖掘行为**先挖穿**；没镐子 / 挖不动 → 换一列 |
-| 被同伴挤住（`placement.spread-crowd`） | 先让位散开，本次不放置 |
+| A ready-made step is already ahead (only 1 block higher), or the ground under the feet ahead is solid | Walks up directly, no block placed |
+| The drop ahead is ≤ 3 blocks | Walks down directly, no path laid |
+| The block ahead / the block under the feet ahead is a liquid | No stairs, no bridge |
+| The wall ahead is two or more blocks high | Does not force it; leaves it to vanilla detouring or mining |
+| Any creature (including the chase target) occupies the landing block | No placement; but "the target standing in the block ahead" does not count as blocking (the target is excluded from the occupancy check) |
+| The block above (the second block above the feet) is capped, and mining it would let the pillar continue | A mob with a pickaxe hands over to mining to **dig through first**; no pickaxe / cannot mine → picks another column |
+| Squeezed by companions (`placement.spread-crowd`) | Steps aside and spreads out first, no placement this time |
 
-两条最容易踩到的：**平地上不铺路**（落差 ≤ 3 格直接走下去，只有更深的沟才搭），以及**有人挡着就等**——落点被占时它宁可站着等，也不会往同伴脑袋上放方块。
+The two easiest to trip over: **no paving on flat ground** (a drop of ≤ 3 blocks is simply walked down; only deeper gaps get a bridge), and **waiting when someone is in the way** — when the landing block is occupied it would rather stand and wait than drop a block on a companion's head.
 
-另外 `placement.max-per-chase` 是硬上限：楼梯 / 垫高 / 搭桥都是「一格一次」，一次追击放满 32 次就停手等下一次追击。所以**桥还没铺到对岸就停住**，通常是这个值太小（1.2.0 之前的默认值 `10` 更容易出现）。
+`placement.max-per-chase` is also a hard cap: stairs, pillar and bridge are all "one block per placement", so once 32 placements are used in one chase it stops and waits for the next chase. A bridge that **stops halfway across** is usually this value being too small (the pre-1.2.0 default of `10` hit this far more often).
 
-## `placement.*` 配置参考
+## `placement.*` reference
 
-### 距离、朝向与节奏
+### Distance, facing and pacing
 
-| 键 | 默认 | 说明 |
+| Key | Default | Notes |
 | --- | --- | --- |
-| `placement.max-distance` | `4.0` | 怪物到放置位置的最大距离；`require-adjacent` 为 `true` 时以邻接为准，本项只作上限 |
-| `placement.require-adjacent` | `true` | 放置位置必须紧挨着：水平 ±1，竖直 **−2..+1**（−2 专用于往下搭一格）；设 `false` 退回按 `max-distance` 判断 |
-| `placement.max-facing-angle` | `60` | 放置前朝向夹角上限（度）。超出先转头重试，多次转不过去就取消这次放置（条目退回背包） |
-| `placement.max-per-chase` | `32` | 单次追击最多放置次数（`0..512`）。目标变化或丢失后重置 |
-| `placement.cooldown-seconds` | `3.0` | 功能方块冷却（建路只用约 0.2 秒） |
-| `placement.build-delay-ticks` | `6` | 「短搭建进度」延迟：选中条目到真正放置之间的等待（tick） |
-| `placement.retry-seconds` | `1.5` | 放置被拒绝 / 失败后的重试冷却 |
-| `placement.vertical-drop` | `1.5` | 判定「目标明显更低」的高度差，触发往下搭一格 |
+| `placement.max-distance` | `4.0` | Maximum distance from the mob to the placement position; with `require-adjacent: true` adjacency decides, this is only a cap |
+| `placement.require-adjacent` | `true` | The position must be adjacent: horizontal ±1, vertical **−2..+1** (−2 exists for building one block down); `false` falls back to `max-distance` |
+| `placement.max-facing-angle` | `60` | Maximum facing angle before placing (degrees). Beyond it the mob turns and retries; if it still cannot turn, that placement is cancelled (the entry is refunded) |
+| `placement.max-per-chase` | `32` | Maximum placements in a single chase (`0..512`). Reset when the target changes or is lost |
+| `placement.cooldown-seconds` | `3.0` | Functional-block cooldown (path building waits only about 0.2 s) |
+| `placement.build-delay-ticks` | `6` | "Short build progress" delay in ticks between picking an entry and actually placing it |
+| `placement.retry-seconds` | `1.5` | Retry cooldown after a rejected / failed placement |
+| `placement.vertical-drop` | `1.5` | Height difference that counts as "the target is clearly lower", triggering the one-block-down build |
 
-### 三种动作的开关与阈值
+### Switches and thresholds for the three builds
 
-| 键 | 默认 | 说明 |
+| Key | Default | Notes |
 | --- | --- | --- |
-| `placement.stair-up` | `true` | 是否允许搭楼梯 |
-| `placement.stair-min-distance` | `4.0` | 横向 ≥ 该值优先搭楼梯 |
-| `placement.pillar-up` | `true` | 是否允许原地垫高；关闭后高处目标只剩楼梯 / 搭桥两种办法 |
-| `placement.pillar-up-max-height` | `16` | 单次追击最多垫高格数（`0` = 不限，防止一路垫上天） |
-| `placement.pillar-far-height` | `8` | 高度差 ≥ 该值一律改用垫高，不搭楼梯 |
-| `placement.pillar-near-distance` | `2.0` | 横向 ≤ 该值一律原地垫高；不小于 `stair-min-distance` 时自动下调并告警 |
-| `placement.bridge` | `true` | 是否允许横向搭桥 |
-| `placement.bridge-max-length` | `24` | 离目标超过该距离不再搭桥 / 搭楼梯 |
+| `placement.stair-up` | `true` | Whether stairs are allowed |
+| `placement.stair-min-distance` | `4.0` | Horizontal ≥ this value prefers stairs |
+| `placement.pillar-up` | `true` | Whether pillaring up is allowed; when off, a high target can only be reached by stairs or a bridge |
+| `placement.pillar-up-max-height` | `16` | Maximum pillar height in a single chase (`0` = unlimited, keeps it from pillaring into the sky) |
+| `placement.pillar-far-height` | `8` | Height difference ≥ this value always switches to pillaring, never stairs |
+| `placement.pillar-near-distance` | `2.0` | Horizontal ≤ this value always pillars in place; lowered automatically with a warning when not smaller than `stair-min-distance` |
+| `placement.bridge` | `true` | Whether horizontal bridging is allowed |
+| `placement.bridge-max-length` | `24` | Beyond this distance from the target, no bridge / stairs are built |
 
-### 行为细节与存在时间
+### Behaviour details and lifetime
 
-| 键 | 默认 | 说明 |
+| Key | Default | Notes |
 | --- | --- | --- |
-| `placement.lane-search-radius` | `3` | 挑垫高列的水平搜索半径（`0` = 只看自己脚下） |
-| `placement.smart-ascend` | `true` | 先侦察原版寻路 / 附近台阶，必要时才搭 |
-| `placement.spread-crowd` | `true` | 挤在一起时让位，避免多只怪叠在同一格上谁也放不了 |
-| `placement.spacing-radius` | `1.0` | 判定「挤在一起」的中心距离 |
-| `placement.special-only-under-target` | `true` | 功能方块只放目标那一格，不用于搭路；关掉后它们和普通方块一样能搭路 |
-| `placement.vertical-aggro` | `true` | 目标在上方但没索敌时，主动锁定上方 16 格内可见的玩家 |
-| `placement.block-lifetime-seconds` | `15` | 放置方块的存在时间（`0` = 永久，上限 `86400`） |
+| `placement.lane-search-radius` | `3` | Horizontal radius for finding a pillar column (`0` = only the block under itself) |
+| `placement.smart-ascend` | `true` | Scouts vanilla pathfinding / nearby steps first and builds only when necessary |
+| `placement.spread-crowd` | `true` | Gives way when crowded, so several mobs never stack on one block and block each other |
+| `placement.spacing-radius` | `1.0` | Centre distance that counts as "crowded together" |
+| `placement.special-only-under-target` | `true` | Functional blocks go only into the target's block and are not used for path building; when off they build like ordinary blocks |
+| `placement.vertical-aggro` | `true` | Actively locks onto a visible player within 16 blocks above when the target is above but not aggroed |
+| `placement.block-lifetime-seconds` | `15` | Lifetime of placed blocks (`0` = permanent, maximum `86400`) |
 
-文件级还有几个键：`config-version`（当前 `2`，只用于旧文件迁移）、`enabled`（`true`，总开关，同时控制拾取）、`worlds.whitelist` / `worlds.blacklist`（白名单留空 = 所有世界，黑名单优先）、`mob-whitelist` / `mob-blacklist`（留空 = 默认人形集合，`["*"]` = 全部生物）。
+A few file-level keys also apply: `config-version` (currently `2`, used only for migrating older files), `enabled` (`true`, master switch, also controls pickup), `worlds.whitelist` / `worlds.blacklist` (empty whitelist = all worlds, blacklist wins), `mob-whitelist` / `mob-blacklist` (empty = the default humanoid set, `["*"]` = every mob).
 
-## `entries`：背包里能掏出什么
+## `entries`: what the backpack can hold
 
-每个条目必须有唯一的 `id`、一个 `type`、一个 `weight`。`weight` 是被抽中 / 被选中的相对权重，越大越常见。
+Every entry needs a unique `id`, one `type` and one `weight`. `weight` is the relative weight for being drawn / chosen — higher means more common.
 
-| `type` | 需要的字段 | 行为 |
+| `type` | Required fields | Behaviour |
 | --- | --- | --- |
-| `block` | `material`（可选 `block-data`） | 放一个普通方块，搭路的主力 |
-| `tnt` | `fuse-ticks` | 直接生成一个**已点燃**的 TNT 实体，不会先放 TNT 方块；引信单位是 tick，20 tick = 1 秒 |
-| `fluid` | `fluid: WATER` 或 `LAVA`，加 `consume-bucket` | 倾倒流体；`consume-bucket: true` = 放一次连桶一起从背包消失，`false` = 桶被回收，同一个桶可以反复倒 |
+| `block` | `material` (plus optional `block-data`) | Places an ordinary block — the workhorse of path building |
+| `tnt` | `fuse-ticks` | Spawns an **already-primed** TNT entity directly, without placing a TNT block first; the fuse is in ticks, 20 ticks = 1 second |
+| `fluid` | `fluid: WATER` or `LAVA`, plus `consume-bucket` | Pours a fluid; `consume-bucket: true` means the bucket is consumed with the placement, `false` means the bucket is recovered and can pour again |
 
-默认条目（6 种普通方块 + TNT + 熔岩桶 + 水桶）：
+The default entries (6 ordinary blocks + TNT + lava bucket + water bucket):
 
-| `id` | `type` | `weight` | 关键字段 |
+| `id` | `type` | `weight` | Key fields |
 | --- | --- | --- | --- |
 | `cobblestone` | `block` | `30` | `material: COBBLESTONE` |
 | `dirt` | `block` | `22` | `material: DIRT` |
@@ -156,50 +156,50 @@
 | `andesite` | `block` | `14` | `material: ANDESITE` |
 | `oak_planks` | `block` | `8` | `material: OAK_PLANKS` |
 | `netherrack` | `block` | `6` | `material: NETHERRACK` |
-| `tnt` | `tnt` | `3` | `fuse-ticks: 60`（3 秒） |
-| `lava_bucket` | `fluid` | `2` | `fluid: LAVA`，`consume-bucket: true` |
-| `water_bucket` | `fluid` | `4` | `fluid: WATER`，`consume-bucket: true` |
+| `tnt` | `tnt` | `3` | `fuse-ticks: 60` (3 seconds) |
+| `lava_bucket` | `fluid` | `2` | `fluid: LAVA`, `consume-bucket: true` |
+| `water_bucket` | `fluid` | `4` | `fluid: WATER`, `consume-bucket: true` |
 
-几点要留意：
+Things to keep in mind:
 
-- 默认条目只含低价值自然方块，**不加钻石块 / 下界合金块这类高价值方块，也不含沙子 / 沙砾这类受重力影响的方块**——后者放下去会塌，搭出来的桥和柱子立不住。想加条目可以自己加，但别加有重力的。
-- 背包里装多少块、装几种，由 `backpack.*` 决定，不在这一页展开，见 [背包与拾取](Backpack-and-Pickup)。
-- 功能方块在哪落地由 `placement.special-only-under-target` 决定，默认只在目标那一格。
+- The default entries contain only low-value natural blocks — **no high-value blocks such as diamond or netherite blocks, and no gravity-affected blocks such as sand or gravel** (the latter collapse when placed, so the bridge or pillar will not stand). Add your own entries if you like, but never gravity blocks.
+- How many blocks and how many kinds a backpack holds is governed by `backpack.*` and is not covered here — see [Backpack and Pickup](Backpack-and-Pickup).
+- Where functional blocks land is decided by `placement.special-only-under-target`, which by default means only the target's block.
 
-## 存在时间、续期与清理
+## Lifetime, renewal and cleanup
 
-| 项 | 行为 |
+| Item | Behaviour |
 | --- | --- |
-| 默认存在时间 | `placement.block-lifetime-seconds: 15`（`0` = 永久，只保留来源标记） |
-| 清扫方式 | 全局清扫器每 20 tick 扫一次到期时间表 |
-| 批处理 | 到期方块按**区块**合并成一次区域任务，一次删一批 |
-| 删前校验 | 再次比对方块类型；玩家后来换掉的方块只丢记录，不误删 |
-| 区块未加载 | 该条延后 **5 秒**重试，**不丢记录** |
-| 上方有生物 | 到期时方块上方 **1.2 格**内有活着的生物（含正在过桥的怪物）→ **再延一个完整周期** |
-| 卸载 / 关服 | 删掉全部登记方块（含设为永久的）：先落盘 `pending-blocks.txt`，再「直接删 + 失败则投递区域任务」，下次启动兜底再清 |
-| 容量 | 登记表上限 5 万条，超出按插入顺序淘汰最旧记录 |
+| Default lifetime | `placement.block-lifetime-seconds: 15` (`0` = permanent, source tagging only) |
+| Sweeping | A global sweeper scans the expiry table every 20 ticks |
+| Batching | Expired blocks are merged into one region task **per chunk**, deleting a batch at a time |
+| Pre-delete validation | The block type is compared again; blocks a player replaced in the meantime are only dropped from the registry, never deleted by mistake |
+| Chunk not loaded | That entry is retried after **5 seconds** and **is not lost** |
+| Creature above | If a living creature (including a mob crossing the bridge) is within **1.2 blocks** above the block when it expires → **renewed for a full cycle** |
+| Unload / shutdown | Every registered block (including permanent ones) is removed: `pending-blocks.txt` is written to disk first, then "delete directly + dispatch a region task on failure", and the next start cleans up as a fallback |
+| Capacity | The registry holds at most 50,000 entries; beyond that the oldest records are evicted in insertion order |
 
-- **`15` 秒是按「一段 20 格的桥约 10 秒铺完」定的**：刚好够怪物走到对岸。桥更长、柱子更高就把它调大，否则怪物还在桥上走、身后的方块已经开始消失。
-- **有人站在上面就续期**，所以不会出现「脚下的桥突然没了」。代价是怪物站在自己的方块上不动时，那块方块会一直留着。
-- 换过的方块只丢记录不误删：玩家在怪物放下的方块位置换了别的方块，清扫器发现类型对不上就只清记录。
-- TNT 与流体同样登记、同样清理（TNT 爆炸后自己就没了）。
-- 登记表是内存态：正常关服会删干净并留下清单，**运行期直接被强杀**（走不到卸载流程）则不会留下清单，这批方块只能手动清。
+- **`15` seconds assumes "a 20-block bridge takes about 10 seconds to lay"** — just enough for the mob to reach the far side. Longer bridges and taller pillars need a larger value, otherwise the blocks behind start vanishing while the mob is still walking.
+- **Standing on a block renews it**, so the bridge never disappears from under its feet. The trade-off is that a block the mob stands on indefinitely stays indefinitely.
+- Replaced blocks are only dropped from the registry, never deleted: if a player puts a different block where a mob placed one, the sweeper sees the type mismatch and only clears the record.
+- TNT and fluids are registered and cleaned up by exactly the same rules (TNT disappears on its own once it explodes).
+- The registry is in memory: a normal shutdown removes everything and leaves the list behind, while a **hard kill during runtime** (no unload path) leaves no list at all, and those blocks have to be cleaned up by hand.
 
-## 可以直接抄的 placement.yml
+## A `placement.yml` you can copy
 
-下面是与放置搭路直接相关的完整片段（`backpack.*` 与 `pickup.*` 见 [背包与拾取](Backpack-and-Pickup)）：
+This is the complete slice relevant to path building (`backpack.*` and `pickup.*` are on [Backpack and Pickup](Backpack-and-Pickup)):
 
 ```yaml
 config-version: 2
-enabled: true                 # 总开关，同时控制拾取
+enabled: true                 # master switch, also controls pickup
 
-worlds:                       # 白名单留空 = 所有世界；黑名单优先
+worlds:                       # empty whitelist = all worlds; blacklist wins
   whitelist: []
   blacklist: []
-mob-whitelist: []             # 留空 = 默认人形集合；["*"] = 全部生物
+mob-whitelist: []             # empty = default humanoid set; ["*"] = every mob
 mob-blacklist: []
 
-entries:                      # id 必须唯一，weight 是相对权重
+entries:                      # ids must be unique, weight is relative
   - id: cobblestone
     type: block
     weight: 30
@@ -227,12 +227,12 @@ entries:                      # id 必须唯一，weight 是相对权重
   - id: tnt
     type: tnt
     weight: 3
-    fuse-ticks: 60            # 20 tick = 1 秒，60 = 3 秒
+    fuse-ticks: 60            # 20 ticks = 1 second, 60 = 3 seconds
   - id: lava_bucket
     type: fluid
     weight: 2
     fluid: LAVA
-    consume-bucket: true      # true = 倒一次连桶消耗；false = 桶可反复用
+    consume-bucket: true      # true = consumed with the pour; false = reusable
   - id: water_bucket
     type: fluid
     weight: 4
@@ -240,30 +240,30 @@ entries:                      # id 必须唯一，weight 是相对权重
     consume-bucket: true
 
 placement:
-  max-distance: 4.0           # 放置距离上限
-  require-adjacent: true      # 水平 ±1，竖直 −2..+1（−2 专用于往下搭一格）
-  max-facing-angle: 60        # 放置前朝向夹角上限（度）
+  max-distance: 4.0           # placement distance cap
+  require-adjacent: true      # horizontal ±1, vertical −2..+1 (−2 for stepping down)
+  max-facing-angle: 60        # maximum facing angle before placing (degrees)
 
-  max-per-chase: 32           # 单次追击最多放置次数（0..512）
-  cooldown-seconds: 3.0       # 只对功能方块生效
+  max-per-chase: 32           # maximum placements per chase (0..512)
+  cooldown-seconds: 3.0       # functional blocks only
   build-delay-ticks: 6
   retry-seconds: 1.5
 
-  vertical-drop: 1.5          # 判定「目标明显更低」的高度差
-  block-lifetime-seconds: 15  # 0 = 永久，上限 86400
+  vertical-drop: 1.5          # height difference for "the target is clearly lower"
+  block-lifetime-seconds: 15  # 0 = permanent, maximum 86400
 
-  stair-up: true              # 楼梯
+  stair-up: true              # stairs
   stair-min-distance: 4.0
 
-  pillar-up: true             # 垫高
-  pillar-up-max-height: 16    # 0 = 不限
+  pillar-up: true             # pillar up
+  pillar-up-max-height: 16    # 0 = unlimited
   pillar-far-height: 8
-  pillar-near-distance: 2.0   # 必须小于 stair-min-distance
+  pillar-near-distance: 2.0   # must stay below stair-min-distance
 
-  bridge: true                # 搭桥
+  bridge: true                # bridge
   bridge-max-length: 24
 
-  lane-search-radius: 3       # 0 = 只看自己脚下
+  lane-search-radius: 3       # 0 = only the block under itself
   smart-ascend: true
   spread-crowd: true
   spacing-radius: 1.0
@@ -271,28 +271,28 @@ placement:
   vertical-aggro: true
 ```
 
-改完用 `/mobinteract reload` 热重载即可，不必重启（见 [命令与权限](Commands)）。
+Apply changes with `/mobinteract reload` — no restart needed (see [Commands](Commands)).
 
-## 从旧版本升上来要注意
+## Upgrading from an older version
 
-| 项目 | 说明 |
+| Item | Notes |
 | --- | --- |
-| `placement.block-lifetime-seconds` | 1.2.0 起默认 **15**（旧默认 60）。插件不会改写你的文件，旧值请手动改 |
-| `placement.max-per-chase` | 1.2.0 起默认 **32**（旧默认 10）。文件里 `config-version: 1` 且值仍是 10 时按 32 运行并在控制台告警，建议手动改大 |
-| `config-version` | 当前 `2`；迁移只做 `max-per-chase` 这一项，其它键的值一律以文件为准 |
+| `placement.block-lifetime-seconds` | Defaults to **15** since 1.2.0 (previously 60). The plugin never rewrites your file, so change it by hand |
+| `placement.max-per-chase` | Defaults to **32** since 1.2.0 (previously 10). If the file says `config-version: 1` and the value is still 10, it runs as 32 and warns in the console; raising it by hand is recommended |
+| `config-version` | Currently `2`; the migration only touches `max-per-chase`, every other value is taken from your file as-is |
 
-## 排查：为什么不动 / 为什么方块不消失
+## Troubleshooting: why nothing happens / why blocks never vanish
 
-- 用 `/mobinteract inspect` 看准星内的怪物：冷却、单次追击已放置数、主手镐子、最近行为、垫高格数、背包内容。「最近行为」会直接写原因，例如 `放置次数已用完（max-per-chase=32）`、`放置失败 cobblestone @x,y,z`。
-- 常见原因：没背包或库存空了；`max-per-chase` 用完；目标其实只高 1 格（交给原版跳跃）；前方是液体（一律回避）；落点被其它生物占着；正在挖掘（挖掘完才轮到放置）；世界 / 生物被筛掉，或总开关关掉了。
-- 方块不消失：先确认 `block-lifetime-seconds` 不是 `0`；到期时上方 1.2 格内有生物会续期；区块没加载会延后 5 秒重试。
-- 想让它搭得更远：同时调大 `max-per-chase`、`block-lifetime-seconds`，必要时再看 `bridge-max-length` 和 `bridge` 的开关。
+- Use `/mobinteract inspect` on a mob within 16 blocks of your crosshair: cooldowns, placements used in this chase, main-hand pickaxe, most recent action, pillar height, backpack contents. The "most recent action" line names the reason directly, e.g. `放置次数已用完（max-per-chase=32）` or `放置失败 cobblestone @x,y,z`.
+- Common causes: no backpack or an empty stock; `max-per-chase` used up; the target is only 1 block higher (left to vanilla jumping); a liquid is in the way (always avoided); the landing block is occupied by another creature; the mob is mining (placement waits its turn); the world / mob is filtered out, or the master switch is off.
+- Blocks never vanish: check that `block-lifetime-seconds` is not `0`; a creature within 1.2 blocks above the block renews it; an unloaded chunk retries after 5 seconds.
+- To make it build further: raise `max-per-chase` and `block-lifetime-seconds` together, and only then look at `bridge-max-length` and the `bridge` switch.
 
-## 相关页面
+## Related pages
 
-- [← 返回目录](Home)
-- [挖掘](Mining)
-- [背包与拾取](Backpack-and-Pickup)
-- [装备与消息](Equip-and-Messages)
-- [命令与权限](Commands)
-- [常见问题](FAQ)
+- [← Back to the index](Home)
+- [Mining](Mining)
+- [Backpack and Pickup](Backpack-and-Pickup)
+- [Equip and Messages](Equip-and-Messages)
+- [Commands](Commands)
+- [FAQ](FAQ)

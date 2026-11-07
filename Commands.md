@@ -1,116 +1,116 @@
-# 命令、权限与行为总览
+# Commands, Permissions and Behaviour Overview
 
-**简体中文** | [English](Commands-en)
+[简体中文](Commands-zh) | **English**
 
-> [← 返回目录](Home)
+> [← Back to the index](Home)
 
-这一页面向服主：怪物什么时候会动手、三条子命令各自能看出什么、权限怎么给、生物与世界怎么筛，以及同一份插件为什么能直接装在 Paper 和 Folia 上、和 BlockLocker 怎么共存。
+This page is written for server owners: when mobs actually act, what each subcommand can show you, how to hand out permissions, how mobs and worlds are filtered, and why the same jar runs on both Paper and Folia and how it coexists with BlockLocker.
 
-## 行为总览
+## Behaviour Overview
 
-| 行为 | 触发 | 关键配置 |
+| Behaviour | Trigger | Key config |
 | --- | --- | --- |
-| 挖掘 | 头顶被压 / 目标在下方 / 目标脚下 / 寻路被前方方块挡住 / 面前出现指定方块 | `mining.yml` 全部 |
-| 放置 | 追击目标与自身之间有高度差或沟壑，且背包里还有方块 | `placement.yml` 的 `placement.*` + `backpack.*` + `entries` |
-| 拾取 | 半径内有“值得捡”的掉落物（方块 / 镐子） | `placement.yml` 的 `pickup.*` |
-| 不动作 | 没镐子（挖掘）、没背包 / 次数用完（放置）、没目标、世界或生物被筛掉、冷却中 | `enabled`、`worlds`、`mob-whitelist/blacklist`、`equip.yml` |
+| Mining | Ceiling blocked / target below / under the target / pathfinding blocked by a block ahead / a configured block appears in front | all of `mining.yml` |
+| Placement | A height difference or a gap between the mob and its chase target, and the backpack still holds blocks | `placement.*` + `backpack.*` + `entries` in `placement.yml` |
+| Pickup | A "worth picking up" drop (block / pickaxe) within radius | `pickup.*` in `placement.yml` |
+| No action | No pickaxe (mining), no backpack / out of placements (placement), no target, world or mob filtered out, cooling down | `enabled`, `worlds`, `mob-whitelist/blacklist`, `equip.yml` |
 
-### 挖掘的触发条件
+### What triggers mining
 
-命中即返回，顺序如下（前面的先判定）：
+The first match wins, in this order:
 
-| 顺序 | 触发 | 条件 | 配置键 |
+| Order | Trigger | Condition | Config key |
 | --- | --- | --- | --- |
-| 1 | 挖头顶 | 目标比自己高 ≥1.5 格，且脚上方第 2 格被方块压着 | `trigger.ceiling-blocked` |
-| 2 | 挖自己脚下 | 目标比自己低 ≥1.5 格、水平 3 格内、自己站在地上、脚下第二格不是液体 | `trigger.dig-below-self` |
-| 3 | 挖目标脚下 | 目标比自己高 ≥0.5 格，且目标下方那一格可挖 | `trigger.dig-under-target` |
-| 4 | 寻路受阻 | 先查正前方脚下 / 头顶那两格，再看“眼睛 → 目标”射线上的第一处实体方块 | `trigger.path-blocked` |
-| 5 | 指定方块 | 面前 `max-distance` 范围内出现 `trigger.configured-blocks.blocks` 里的方块（不要求挡视线） | `trigger.configured-blocks.enabled` |
+| 1 | Mine the ceiling | The target is ≥1.5 blocks above, and the 2nd block above the mob's feet is occupied | `trigger.ceiling-blocked` |
+| 2 | Mine below itself | The target is ≥1.5 blocks below, within 3 blocks horizontally, the mob stands on ground, and the 2nd block below is not a liquid | `trigger.dig-below-self` |
+| 3 | Mine under the target | The target is ≥0.5 blocks above, and the block under it is mineable | `trigger.dig-under-target` |
+| 4 | Path blocked | First the two blocks straight ahead (at foot and head level), then the first solid block on the "eyes → target" ray | `trigger.path-blocked` |
+| 5 | Configured blocks | A block from `trigger.configured-blocks.blocks` appears within `max-distance` in front (line of sight not required) | `trigger.configured-blocks.enabled` |
 
-- 前面还有一道**工具门槛**：`tool.require-pickaxe: true`（默认）时主手不是镐子，就完全不参与挖掘。
-- 每个候选方块还要依次通过材料、安全、可及范围、保护区、耗时检查；射线**不穿透**，第一处不可通过方块挖不动就直接放弃，不会隔着一层基岩去挖后面的方块。
-- 安全黑名单（基岩、屏障、命令方块、结构方块、传送门、移动活塞、刷怪笼等）、世界高度与世界边界之外一律不动；默认也不挖带方块实体的容器。
-- `require-adjacent: true`（默认）时只挖紧贴身体的方块（水平 ±1、竖直 −1..+2）；设 `false` 退回按 `max-distance`（默认 4.5）判断。
-- `protect-mob-blocks: true`（默认）不挖怪物自己或同伴放下的方块，刚搭好的桥不会被自己拆掉。
+- Before all of this there is a **tool gate**: with `tool.require-pickaxe: true` (the default), a mob whose main hand holds no pickaxe does not mine at all.
+- Every candidate must also pass material, safety, reach, protection and duration checks. The ray **does not pierce**: if the first non-passable block cannot be mined, the attempt is abandoned instead of digging through bedrock to reach something behind it.
+- The safety blacklist (bedrock, barriers, command blocks, structure blocks, portals, moving pistons, spawners, ...) is never touched, and neither is anything outside the world height or world border; block-entity containers are skipped by default.
+- With `require-adjacent: true` (the default) only blocks touching the body are mined (horizontal ±1, vertical −1..+2); setting it to `false` falls back to `max-distance` (default 4.5).
+- `protect-mob-blocks: true` (the default) leaves blocks placed by the mob itself or its fellows alone, so a bridge is not torn down right after it is built.
 
-### 放置（搭路）的触发条件
+### What triggers placement
 
-- 有追击目标（`placement.vertical-aggro: true` 时可主动锁定上方 16 格内可见的生存 / 冒险玩家）；
-- 背包非空（`backpack.chance` 抽中，或拾取攒下来的方块）；
-- 本次追击放置次数未达 `placement.max-per-chase`（默认 32），且不在放置冷却中；
-- 挑出的条目里如果有功能方块（TNT / 桶），`special-only-under-target: true`（默认）时只放在目标所在那一格，不参与搭路。
+- The mob has a chase target (`placement.vertical-aggro: true` lets it actively lock onto a visible survival / adventure player up to 16 blocks above);
+- The backpack is not empty (rolled by `backpack.chance`, or filled by pickup);
+- The current chase has not used up `placement.max-per-chase` (default 32) placements, and the mob is not in a placement cooldown;
+- If the picked entry is a functional block (TNT / bucket), `special-only-under-target: true` (the default) places it only in the target's own block and never uses it for path building.
 
-策略顺序是**近战 → 上岸 → 抬高（楼梯 / 垫高）→ 搭桥 / 往下搭**：
+Strategy order is **melee → get out of water → gain height (stairs / pillar) → bridge / build down**:
 
-| 条件 | 动作 |
+| Condition | Action |
 | --- | --- |
-| 横向 < 1 格且目标不高出 2 格 | 不放置，交给原版近战 |
-| 自己泡在水里（脚所在格或其下一格是液体） | 先走到附近干燥落脚点，不消耗方块 |
-| 高度差 ≥ 2 格且横向 ≥ `stair-min-distance`(4)、高度差 < `pillar-far-height`(8) | 搭楼梯 |
-| 高度差 ≥ `pillar-far-height`(8)，或横向 ≤ `pillar-near-distance`(2) | 原地垫高 |
-| 其余 | 先垫高到目标高度，再朝目标横向搭桥 |
-| 目标明显更低（`vertical-drop` 默认 1.5）且前方是深沟 | 往下搭一格 |
+| Less than 1 block horizontally and the target is no more than 2 blocks higher | No placement, leave it to vanilla melee |
+| The mob is in water (its own block or the one below is a liquid) | Walk to a nearby dry spot first, consuming no blocks |
+| Height difference ≥ 2, horizontal ≥ `stair-min-distance`(4) and height difference < `pillar-far-height`(8) | Build stairs |
+| Height difference ≥ `pillar-far-height`(8), or horizontal ≤ `pillar-near-distance`(2) | Pillar up in place |
+| Anything else | Pillar up to the target's height, then bridge horizontally towards it |
+| The target is clearly lower (`vertical-drop`, default 1.5) and there is a gap ahead | Build one block downwards |
 
-不乱放的几条硬规则：前方本来就有台阶 / 实地就直接走上去；落差 ≤ 3 格直接走下去；前方或前方脚下是液体不铺；前方是两格以上的墙交给原版绕行或挖掘；落点那一格里有任何生物（含追击目标本身不算）就不放；被同伴挤住先让位。
+Hard rules against reckless placement: walk up existing steps or solid ground; drop down when the fall is ≤ 3 blocks; never bridge over a liquid; leave walls of two blocks or more to vanilla pathing or mining; never place into a block containing a living entity (the chase target itself does not count as blocking); step aside first when crowded by fellows.
 
-### 拾取的触发条件
+### What triggers pickup
 
-- `pickup.enabled: true`（默认）时，每只被接管且通过世界 / 生物筛选的怪物**每秒**检查一次半径内的掉落物；注意 `placement.yml` 的 `enabled` 是总开关，同时管放置与拾取；
-- 搜索半径 `pickup.radius` 默认 `8.0`（水平 `radius`，竖直 `max(2, radius × 0.5)`），进入 `pickup.reach`（默认 `1.8`）才真正捡起；`reach` 必须小于 `radius`，否则自动下调为 `radius / 2` 并告警；
-- 只捡“值得捡”的方块和镐子：不捡有重力的方块（沙子、沙砾），也不捡基岩、刷怪笼这类硬黑名单方块与非方块物品；
-- 方块进方块背包，镐子进主手（`pickup.blocks` / `pickup.pickaxes`）；拿不住就丢回地上，不会凭空吞掉；
-- 正在挖掘 / 放置的怪物不会被拾取打断。
+- With `pickup.enabled: true` (the default), every managed mob that passes the world / mob filters checks for drops **once per second**; note that `enabled` in `placement.yml` is the master switch and governs both placement and pickup;
+- Search radius `pickup.radius` defaults to `8.0` (horizontal `radius`, vertical `max(2, radius × 0.5)`); the item is only taken at `pickup.reach` (default `1.8`). `reach` must be smaller than `radius`, otherwise it is lowered to `radius / 2` with a warning;
+- Only "worth picking up" blocks and pickaxes: no gravity-affected blocks (sand, gravel), no hard-blacklisted blocks such as bedrock or spawners, and no non-block items;
+- Blocks go into the virtual backpack, pickaxes go to the main hand (`pickup.blocks` / `pickup.pickaxes`); if the mob cannot hold one, the item is dropped back on the ground instead of vanishing;
+- A mob that is currently mining or placing is never interrupted by pickup.
 
-### 什么时候什么都不做
+### When nothing happens
 
-| 症状 | 原因 | 去哪里看 |
+| Symptom | Cause | Where to look |
 | --- | --- | --- |
-| 完全不动手 | 没镐子（`tool.require-pickaxe: true` 且主手不是镐子） | `equip.yml` 的 `chance`、`tool.give.chance` |
-| 不搭路 | 没背包，或本次追击放置次数已用完（`max-per-chase`），或背包空了 | `backpack.chance`、`placement.max-per-chase` |
-| 目标都没有 | 没有追击目标；`targeting.yml` 关掉后不会主动锁玩家 | `targeting.yml` 的 `enabled` / `radius` |
-| 整片区域都不动 | 世界被筛掉：`worlds.whitelist` 非空且不含该世界，或该世界在 `worlds.blacklist` 里 | `mining.yml` / `placement.yml` 的 `worlds.*` |
-| 只有某些怪不动 | 生物被筛掉：不在默认人形集合、被 `mob-blacklist` 命中，或 `mob-whitelist` 非空但没列它 | `mob-whitelist` / `mob-blacklist` |
-| 动一下就停几秒 | 冷却中：挖掘成功 `cooldown-seconds`（默认 8 秒）、失败 `retry-seconds`（默认 1.5 秒）、功能方块放置 `placement.cooldown-seconds`（默认 3 秒） | `mining.yml` / `placement.yml` |
-| 对着方块干看 | 耗时超过 `break-time.hard-cap-seconds`，视为“挖不动”直接跳过（每种材质控制台提示一次） | `break-time.hard-cap-seconds`、`materials.multiplier` |
-| 什么都不生效 | 对应文件的 `enabled` 是 `false` | `mining.yml` / `placement.yml` 的 `enabled` |
+| Never mines | No pickaxe (`tool.require-pickaxe: true` and the main hand is not a pickaxe) | `chance` in `equip.yml`, `tool.give.chance` |
+| Never builds | No backpack, or `max-per-chase` used up, or the backpack is empty | `backpack.chance`, `placement.max-per-chase` |
+| No target at all | No chase target; with `targeting.yml` disabled the mob will not lock onto players either | `enabled` / `radius` in `targeting.yml` |
+| A whole area is idle | The world is filtered out: `worlds.whitelist` is non-empty and does not list it, or the world is in `worlds.blacklist` | `worlds.*` in `mining.yml` / `placement.yml` |
+| Only some mobs are idle | The mob is filtered out: not in the default humanoid set, matched by `mob-blacklist`, or `mob-whitelist` is non-empty without it | `mob-whitelist` / `mob-blacklist` |
+| Acts, then pauses for seconds | Cooling down: mining success `cooldown-seconds` (default 8 s), failure `retry-seconds` (default 1.5 s), functional-block placement `placement.cooldown-seconds` (default 3 s) | `mining.yml` / `placement.yml` |
+| Stares at a block forever | The duration exceeds `break-time.hard-cap-seconds`, so the block counts as "unmineable" and is skipped (one console note per material) | `break-time.hard-cap-seconds`, `materials.multiplier` |
+| Nothing works at all | `enabled` is `false` in the relevant file | `enabled` in `mining.yml` / `placement.yml` |
 
-排查的顺序建议是：先 `/mobinteract status` 确认筛选和开关没把整片区域关掉，再用 `/mobinteract inspect` 看具体那只怪的“最近行为”，最后才开 `debug` 看候选方块取舍（会刷屏，排查完关掉）。
+A sensible order: run `/mobinteract status` first to make sure filters and switches are not disabling a whole area, then use `/mobinteract inspect` on the specific mob to read its "most recent behaviour", and only then turn on `debug` to see candidate-block decisions (it is very noisy — turn it off afterwards).
 
-## 命令
+## Commands
 
-命令是 `/mobinteract`，别名 `/mi`。不带参数等价于 `status`。
+The command is `/mobinteract`, alias `/mi`. No argument is equivalent to `status`.
 
-| 子命令 | 说明 |
+| Subcommand | Notes |
 | --- | --- |
-| `/mobinteract reload` | 重载五个配置文件（`mining.yml` / `placement.yml` / `equip.yml` / `targeting.yml` / `message.yml`），回话里带当前消息条数 |
-| `/mobinteract status` | 配置摘要：世界 / 生物筛选、挖掘参数、工具、放置上限、搭路策略、拾取、出生装备、已知怪物数、正在挖掘数、临时方块数、BlockLocker 接入状态 |
-| `/mobinteract inspect` | 只能玩家执行；看准星 16 格内（夹角约 20° 以内、有视线）的怪物：冷却、单次追击已放置数、主手镐子、最近行为、垫高格数、背包内容 |
+| `/mobinteract reload` | Reloads the five config files (`mining.yml` / `placement.yml` / `equip.yml` / `targeting.yml` / `message.yml`); the reply carries the current message count |
+| `/mobinteract status` | Configuration summary: world / mob filters, mining parameters, tools, placement limits, path-building strategy, pickup, spawn equipment, known mob count, number of mobs currently mining, temporary block count, BlockLocker integration state |
+| `/mobinteract inspect` | Players only; inspects the mob within 16 blocks of the crosshair (within about a 20° angle and with line of sight): cooldowns, placements used in the current chase, main-hand pickaxe, most recent behaviour, pillar height, backpack contents |
 
 ### `/mobinteract reload`
 
-- 五个配置文件一起重读，`message.yml` 也在其中：改提示文案、改概率、改筛选都不需要重启服务器。
-- **热重载的边界**：配置整体替换成新快照，**正在进行的挖掘 / 放置不会被打断**。已经在挖的那个方块继续按旧参数挖完，正在搭的那一段继续按旧参数搭；重载之后**新启动**的行为才用新值。
-- 回话里带当前消息条数，用来确认 `message.yml` 确实被读到（条数对不上通常是文件没存盘或 YAML 缩进写坏了）。
-- 某个键被删掉时会回退到内置默认值并在控制台告警一次，不会因此报错或让插件停摆。
-- 想改这一条回话本身，改 `message.yml` 的 `command.reload.success`（带 `{count}` 占位符）再 reload 一次即可。
+- All five config files are re-read together, `message.yml` included: changing texts, probabilities or filters never requires a restart.
+- **Where hot reload stops**: the configuration is swapped wholesale and **running mining / placement actions are not interrupted**. The block being mined is finished with the old values, the current bridge segment is built with the old values; only behaviour started *after* the reload uses the new ones.
+- The reply carries the current message count, which confirms `message.yml` was actually read (a count that looks wrong usually means an unsaved file or broken YAML indentation).
+- A deleted key falls back to the built-in default with a single console warning; it never errors out or stops the plugin.
+- To change that reply itself, edit `command.reload.success` in `message.yml` (it carries the `{count}` placeholder) and reload again.
 
 ### `/mobinteract status`
 
-一次看全服的口径，适合“刚装好先确认配置对不对”：
+The whole-server picture, ideal right after installing:
 
-- 世界筛选与生物筛选的当前结果（全部世界 / 全部生物 / 默认人形 / 白名单(n) / 黑名单(n)）；
-- 挖掘参数（距离、邻接、冷却）、工具与发放概率；
-- 放置上限与搭路策略、拾取开关；
-- 出生装备概率；
-- 运行时数字：已知怪物数、正在挖掘数、临时方块数；
-- **BlockLocker 接入状态**，显示为“BlockLocker 保护：是/否”。
+- The current world and mob filter result (all worlds / all mobs / default humanoids / whitelist(n) / blacklist(n));
+- Mining parameters (distance, adjacency, cooldown), tools and grant chances;
+- Placement limits and path-building strategy, pickup switch;
+- Spawn-equipment chance;
+- Runtime numbers: known mob count, number of mobs currently mining, temporary block count;
+- **BlockLocker integration state**, shown as "BlockLocker protection: yes/no".
 
 ### `/mobinteract inspect`
 
-- 只能由玩家执行（控制台执行会得到“仅玩家可用”的通用提示）。
-- 看的是准星 16 格内、夹角约 20° 以内、且有视线的怪物；准星偏了或隔着墙都取不到。
-- 输出里有：冷却、单次追击已放置数、主手镐子、最近行为、垫高格数、背包内容（每个背包条目一行）。
-- **「最近行为」是排查“为什么不动”的第一手信息**，例如：
+- Players only (run from the console you get the generic player-only message).
+- It looks at the mob within 16 blocks of the crosshair, within about a 20° angle and with line of sight; aim slightly off or stand behind a wall and nothing is found.
+- The output contains: cooldowns, placements used in the current chase, main-hand pickaxe, most recent behaviour, pillar height, backpack contents (one line per backpack entry).
+- **The "most recent behaviour" line is the first-hand answer to "why isn't it moving"**, for example:
 
 ```text
 放置次数已用完（max-per-chase=32）
@@ -118,102 +118,102 @@
 挖掘停滞，已放弃
 ```
 
-看到 `放置次数已用完` 就调 `placement.max-per-chase`；看到 `放置失败` 多半是落点被占或前方是液体；看到 `挖掘停滞，已放弃` 说明连续 3 秒没有进度（通常是目标方块被别的东西挡住或区域任务没提交成功）。
+`放置次数已用完` (placements used up) means raise `placement.max-per-chase`; `放置失败` (placement failed) is usually an occupied landing spot or a liquid ahead; `挖掘停滞，已放弃` (mining stalled, abandoned) means there was no progress for 3 seconds, typically because the target block is obstructed or the region task did not go through.
 
-### 输出文案与权限提示
+### Output texts and permission messages
 
-- 所有发给玩家的文本（`status` / `inspect` / `reload` 的输出，含筛选摘要、状态词、背包条目模板）都在 `message.yml`，首次启动自动生成。
-- 通用片段是 `command.common.no-permission` / `usage` / `player-only`；状态词是“开启 / 关闭”“开 / 关”“是 / 否”“无”“永久”“不可挖掘”“已判定 / 未判定”。
-- 颜色码用 `&`（如 `&7`、`&f`），占位符用 `{名字}`（已用到的有 `{count}`、`{mob}`、`{worlds}`、`{percent}`、`{seconds}`、`{max}`、`{maxPerChase}`、`{kinds}`、`{total}`、`{id}`、`{type}` 等）。
-- 任何一条消息都可以写成 YAML 列表，按顺序逐行发送；想把 `status` 的某一行拆成两行时用这个。
+- Every text sent to players (the output of `status` / `inspect` / `reload`, including filter summaries, state words and backpack entry templates) lives in `message.yml`, generated on first start.
+- Common fragments are `command.common.no-permission` / `usage` / `player-only`; state words cover enabled / disabled, on / off, yes / no, none, forever, unmineable, decided / undecided.
+- Colour codes use `&` (such as `&7`, `&f`); placeholders use `{name}` (in use: `{count}`, `{mob}`, `{worlds}`, `{percent}`, `{seconds}`, `{max}`, `{maxPerChase}`, `{kinds}`, `{total}`, `{id}`, `{type}`, ...).
+- Any message can be written as a YAML list and is then sent line by line; use that to split a `status` line into two.
 
-## 权限
+## Permissions
 
-| 权限节点 | 默认 | 作用范围 |
+| Permission node | Default | Scope |
 | --- | --- | --- |
-| `mobinteract.admin` | op | `/mobinteract` 及其别名 `/mi` 的全部子命令：`reload`、`status`、`inspect` |
+| `mobinteract.admin` | op | Every subcommand of `/mobinteract` and its alias `/mi`: `reload`, `status`, `inspect` |
 
-- 插件只为这个命令定义了一个节点，三条子命令都归它管：**没有单独给 `status` 或 `inspect` 的只读节点**。想让普通管理员只看状态，就把 `mobinteract.admin` 给对应的组，接受他们同时能用 `reload`。
-- 默认只有 op 能用；用权限组插件授权时，节点名照抄 `mobinteract.admin`，不要带斜杠。
-- 没权限时走 `message.yml` 的 `command.common.no-permission`，可以自己改文案。
-- 命令本身不改任何游戏规则，`reload` 也只是重读配置，因此不需要额外的高权限节点。
+- The plugin defines a single node for this command, and all three subcommands fall under it: **there is no separate read-only node for `status` or `inspect`**. If ordinary admins should only read status, grant them `mobinteract.admin` and accept that they can also run `reload`.
+- Only ops have it by default; when granting it through a permission plugin, copy the node exactly as `mobinteract.admin`, without a leading slash.
+- Without permission the plugin sends `command.common.no-permission` from `message.yml`, which you can reword.
+- The command changes no game rules and `reload` only re-reads configuration, so no extra high-level node is needed.
 
-## 生物与世界范围
+## Mobs and World Scope
 
-### 只接管 Mob
+### Only Mob subclasses are managed
 
-插件只接管 **Mob 子类**（会自己走动、有 AI 的生物），不碰玩家、盔甲架、掉落物、船 / 矿车这类实体。默认接管的是这套人形集合：
+The plugin only manages **Mob subclasses** (living creatures with their own AI). Players, armour stands, dropped items, boats and minecarts are untouched. The default humanoid set is:
 
-- 僵尸（含**溺尸 / 尸壳 / 僵尸村民 / 僵尸猪灵**）
-- 骷髅（含流浪者、凋灵骷髅等骨架类）
-- 灾厄村民（卫道士、唤魔者、掠夺者）
-- 猪灵
-- 女巫
+- Zombies (including **drowned / husks / zombie villagers / zombified piglins**)
+- Skeletons (including strays, wither skeletons and the rest of the skeleton family)
+- Illagers (vindicators, evokers, pillagers)
+- Piglins
+- Witches
 
-**村民 / 流浪商人不在集合里**；需要时写 `mob-whitelist: [VILLAGER, WANDERING_TRADER]` 显式加回。`mob-whitelist: ["*"]`（或 `ALL` / `ANY`）表示全部生物；`mob-blacklist` 永远优先——同时在两个名单里时按黑名单处理。
+**Villagers / wandering traders are not in the set**; add them back explicitly with `mob-whitelist: [VILLAGER, WANDERING_TRADER]`. `mob-whitelist: ["*"]` (or `ALL` / `ANY`) means all mobs; `mob-blacklist` always takes precedence — a mob listed in both is treated as blacklisted.
 
-筛选对挖掘、放置、拾取三件事同时生效：被筛掉的怪物既不会挖、也不会搭、也不会捡。
+The filter applies to mining, placement and pickup at once: a filtered-out mob neither mines, nor builds, nor picks anything up.
 
-### 两种“世界配置”是两件事
+### Two kinds of "world configuration"
 
-| 文件 | 键 | 管什么 |
+| File | Keys | What it governs |
 | --- | --- | --- |
-| `equip.yml` | `chance`、`worlds.<世界名>` | **出生装备概率**：这个世界的怪物出生时有多大机会带镐子 / 方块（世界名不区分大小写） |
-| `mining.yml` / `placement.yml` | `worlds.whitelist` / `worlds.blacklist` | **行为是否生效**：白名单留空 = 所有世界；非空 = 只在这些世界；黑名单优先 |
+| `equip.yml` | `chance`, `worlds.<world name>` | **Spawn-equipment chance**: how likely a mob in this world spawns with a pickaxe / blocks (world names are case-insensitive) |
+| `mining.yml` / `placement.yml` | `worlds.whitelist` / `worlds.blacklist` | **Whether the behaviour applies**: an empty whitelist = all worlds; non-empty = only those worlds; the blacklist takes precedence |
 
-- 世界名**不区分大小写**，`world` 与 `World` 是同一个世界；写错名字不会报错，只会表现为“这个世界里没反应”，所以填完用 `/mobinteract status` 确认筛选结果。
-- 黑名单优先于白名单：同一个世界同时出现在两份名单里，视为关闭。
-- 想让主世界和资源世界才有行为、小游戏世界完全不受影响：`worlds.whitelist: [world, resource]`，或反过来把 `world_minigame` 写进 `worlds.blacklist`。
-- 出生装备闸门（`equip.yml` 的 `chance`，默认 `0.10`）与两道细分概率的关系：
+- World names are **case-insensitive**: `world` and `World` are the same world. A misspelled name is not an error — it simply means "nothing happens in that world", so check the filter result with `/mobinteract status` after editing.
+- The blacklist wins over the whitelist: a world in both lists counts as disabled.
+- To enable behaviour only in the overworld and a resource world while leaving a minigame world alone: `worlds.whitelist: [world, resource]`, or put `world_minigame` into `worlds.blacklist`.
+- How the spawn-equipment gate (`chance` in `equip.yml`, default `0.10`) relates to the two finer-grained chances:
 
 ```text
-通过闸门（equip.yml 的 chance，默认 0.10）
-├── 抽镐子：mining.yml tool.give.chance（默认 0.80）
-└── 抽背包：placement.yml backpack.chance（默认 0.65）
+passes the gate (chance in equip.yml, default 0.10)
+├── pickaxe roll: mining.yml tool.give.chance (default 0.80)
+└── backpack roll: placement.yml backpack.chance (default 0.65)
 ```
 
-所以出生时“带镐子 ∪ 带方块”的比例不超过 `chance`（默认配置下约 9.3%）。闸门的结果对这只怪而言是终局：没通过闸门的怪物之后不会再补发背包或镐子，`pickup.only-equipped`（默认开启）也把“捡来的装备”挡在闸门之外。
+So at spawn the share of mobs with "pickaxe ∪ blocks" never exceeds `chance` (roughly 9.3% with the defaults). For any given mob that result is final: one that failed the gate is never granted a backpack or a pickaxe later on, and `pickup.only-equipped` (on by default) keeps "picked-up equipment" outside the gate as well.
 
-## Folia：同一份插件、区域线程与清除延迟
+## Folia: One Jar, Region Threads and Cleanup Delays
 
-### 为什么一个 jar 通吃 Paper 和 Folia
+### Why one jar covers both Paper and Folia
 
-- 插件没有假设“所有世界跑在同一个主线程上”。行为判定、冷却、背包、计数都在**怪物自己所属的区域线程**上完成；真正改方块（挖掉、放下、倒流体、点 TNT）则投递到**目标方块所在的那条区域线程**去执行。
-- 需要抬高时用异步传送再切回怪物自己的线程放方块，不会在错误的线程上碰世界。
-- 因此同一份 jar 直接丢进 `plugins/` 即可：Paper 上照常跑，Folia 上也不会因为跨区域访问而报错或崩服。**两种服务端不需要装不同版本。**
-- 行为是“加”上去的，不是“替换”原版 AI：只新增挖掘与搭路两条行为，激活时抢占移动与朝向，停下时把控制权还给原版。
+- The plugin never assumes "every world runs on one main thread". Behaviour decisions, cooldowns, the backpack and counters all run on **the region thread the mob itself belongs to**; actual block changes (breaking, placing, pouring a fluid, priming TNT) are dispatched to **the region thread that owns the target block**.
+- Gaining height uses an asynchronous teleport and then switches back to the mob's own thread to place the block, so the world is never touched from the wrong thread.
+- As a result the same jar can be dropped into `plugins/` as-is: it runs on Paper normally and does not error or crash on Folia because of cross-region access. **The two server types need no separate builds.**
+- Behaviour is *added*, not replaced: only a mining behaviour and a path-building behaviour are introduced, they claim movement and look control while active and hand control back to vanilla when they stop.
 
-### 区域线程对“到期方块清除”的影响
+### How region threads affect temporary-block cleanup
 
-怪物放下的方块默认 15 秒后消失（`placement.block-lifetime-seconds`，`0` = 永久，只做来源标记）。在 Folia 上这套清除不是“到点立刻删”：
+Blocks placed by mobs disappear after 15 seconds by default (`placement.block-lifetime-seconds`; `0` = permanent, source marking only). On Folia this cleanup is not "delete at the exact moment":
 
-- **清扫是定时批处理**：全局每 20 tick（1 秒）扫一次到期表，再把同一区块的到期方块合并成一次区域任务，一次删一批。所以实际消失时间 = 到期时间 + 最多约 1 秒（再加该区域当时的排队）。
-- **有生物站在上面会续期**：到期时方块上方 1.2 格内有活着的生物（含正在过桥的怪物）→ 再延一个完整周期。所以桥上有怪时，桥不会塌在它脚下，你看到“方块活得更久”是设计行为。
-- **删前再校验材质**：玩家后来把那个位置换成了别的方块，只丢记录、不误删。
-- **区块没加载就等**：该条延后 5 秒重试，**不丢记录**；等区块被加载后照样清掉。这也是离线跑图时“回来发现旧桥还在、过一会儿才消失”的原因。
-- **关服 / 卸载兜底**：把所有登记过的方块（含设为永久的）写进 `plugins/MobInteract/pending-blocks.txt`，先直接删、删不掉再投递到方块所在区域；下次启动再按清单清一遍，覆盖“关服过程中被强杀”的情况。
-- 登记表上限 5 万条，超出会按插入顺序淘汰最旧记录；怪物活动量特别大的服可以把 `placement.block-lifetime-seconds` 调小，减少同时在册的方块数。
+- **Sweeping is a timed batch job**: a global sweep runs every 20 ticks (1 second), then merges the expired blocks of the same chunk into one region task and deletes a whole batch at once. The real disappearance time is therefore the expiry time plus up to about 1 second (plus queueing in that region).
+- **A mob standing on it renews it**: if a living entity (including a mob crossing the bridge) is within 1.2 blocks above the block at expiry, the block gets a full extra cycle. Bridges therefore do not collapse under a crossing mob — seeing a block live longer is intended.
+- **Material is re-checked before deletion**: if a player replaced that block in the meantime, only the record is dropped and the block is not removed.
+- **Unloaded chunk means waiting**: that entry is retried after 5 seconds and **the record is not lost**; it is removed once the chunk loads. That is why an old bridge can still be there when you return and then vanish shortly after.
+- **Shutdown / uninstall fallback**: every registered block (permanent ones included) is written to `plugins/MobInteract/pending-blocks.txt`, deleted directly where possible and otherwise dispatched to the owning region; on the next start the list is cleaned again, covering a hard kill during shutdown.
+- The registry holds at most 50,000 entries and evicts the oldest in insertion order beyond that. On very busy servers, lowering `placement.block-lifetime-seconds` keeps the registry smaller.
 
-### 区块未加载时的重试
+### Retrying when a chunk is not loaded
 
-- 要改的方块所在区块当时如果还没有就绪的任务队列，这一次提交会失败；插件把“没提交成功”当成一次失败处理，按 `retry-seconds` 进一次短冷却后重试，而不是留一个“已经开始但永远不会结束”的挖掘。
-- 到期清除遇到区块未加载走的是另一条路径：延后 5 秒重试，记录保留，不当作删除成功。
+- If the chunk holding the block to change has no ready task queue at that moment, the submission fails; the plugin treats "did not go through" as a failure, enters a short `retry-seconds` cooldown and tries again instead of leaving a mining action "started but never finishing".
+- Expiry cleanup takes a different path when the chunk is unloaded: it retries after 5 seconds and keeps the record, rather than counting it as deleted.
 
-## 与 BlockLocker 共存
+## Coexisting with BlockLocker
 
-- 这是**软依赖**：装了 BlockLocker 只影响加载顺序，没装时功能完全不受影响，也不会因为缺它而启动失败。
-- 启动时会尝试接入 BlockLocker 的保护查询；接入成功后，**挖掘、放置、炸方块**三条路径都会跳过被它保护的方块——箱子、门、活板门、木桶等。
-- `/mobinteract status` 里能看到当前是否接入（“BlockLocker 保护：是/否”），部署后先确认这一行。
-- 查询失败按“不保护”处理（fail-open），每个实例只告警一次，避免 BlockLocker 自身出错把怪物行为整体卡死。也就是说：BlockLocker 坏掉时怪物会重新变得“会拆箱子”，这一点在排查 grief 投诉时要记得。
-- 其它保护插件（WorldGuard、Residence 等）通过扩展点注册判定即可；注册多个时**任意一个拒绝即视为受保护**，不会有“后注册的覆盖前面的”的情况。
-- 建议顺序：先只在一小块区域开 `worlds.whitelist` 观察，确认箱子 / 门没被动过，再放大到全服。
+- This is a **soft dependency**: having BlockLocker installed only affects load order, and nothing is affected when it is absent — the plugin never fails to start because of it.
+- At startup the plugin tries to hook into BlockLocker's protection query. Once hooked, the **mining, placement and block-destroying** paths all skip blocks it protects — chests, doors, trapdoors, barrels and the like.
+- `/mobinteract status` shows whether the hook is active ("BlockLocker protection: yes/no"), so check that line right after deploying.
+- A failed query is treated as "not protected" (fail-open) and warns only once per instance, so a broken BlockLocker cannot freeze mob behaviour entirely. Remember this when investigating grief reports: if BlockLocker itself breaks, mobs become able to open chests again.
+- Other protection plugins (WorldGuard, Residence, ...) register a check through the extension point; with several registered, **a single denial counts as protected**, so a later registration never overrides an earlier one.
+- Suggested rollout: enable `worlds.whitelist` for one small area first, confirm chests and doors stay untouched, then widen it to the whole server.
 
-## 相关页面
+## Related pages
 
-- [安装、升级与卸载](Installation)
-- [挖掘](Mining)
-- [放置](Placement)
-- [背包与拾取](Backpack-and-Pickup)
-- [装备与消息](Equip-and-Messages)
-- [常见问题](FAQ)
-- [变更记录](Changelog)
+- [Installation, Upgrade and Uninstall](Installation)
+- [Mining](Mining)
+- [Placement](Placement)
+- [Backpack and Pickup](Backpack-and-Pickup)
+- [Equip and Messages](Equip-and-Messages)
+- [FAQ](FAQ)
+- [Changelog](Changelog)
