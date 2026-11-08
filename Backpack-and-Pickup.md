@@ -143,8 +143,9 @@ Timing and distance:
 
 | Category | Picked up? | Destination |
 | --- | --- | --- |
-| Placeable blocks | ✅ | Into the block backpack (`pickup.blocks`) |
+| Blocks listed in `entries` | ✅ | Into the block backpack (`pickup.blocks`) |
 | Pickaxes | ✅ | Into the main hand when it is empty (`pickup.pickaxes`) |
+| Other placeable blocks (diamond block, netherite block, ...) | ❌ | Left on the ground |
 | Gravity-affected blocks (sand, gravel, ...) | ❌ | Left on the ground |
 | Hard-blacklisted blocks (bedrock, monster spawners, ...) | ❌ | Left on the ground |
 | Non-block items (weapons, food, armour, ...) | ❌ | Left on the ground |
@@ -152,7 +153,7 @@ Timing and distance:
 Additional rules:
 
 - **Gravity blocks are never picked up**: they collapse when placed, so picking them up only pollutes the backpack and builds paths that fall apart.
-- **A missing entry is added automatically**: if the material of a picked-up block has no matching entry in `entries`, the plugin appends a `picked_<material>` entry with a fixed weight of `10`. So even if you cut `entries` down to TNT only, a picked-up cobblestone still has somewhere to go.
+- **Only what the backpack can use**: a block is picked up only when its material already appears in `entries` (a `block` entry). Everything else is left on the ground. The reason is the 15-second cleanup: anything a mob stores is destroyed when it expires, so picking up a player's diamond block would silently delete it. If you want mobs to collect a material, add an entry for it first.
 - **Pickaxes go to the main hand, or back on the ground**: a pickaxe cannot be picked up while the main hand is occupied — it is **dropped back on the ground**, never swallowed out of thin air. Free the main hand first if you want mobs to collect pickaxes.
 - **Picked-up pickaxes follow vanilla drop rules**: players get them back by killing the mob, and `tool.give.drop-chance` (default `0.0` for plugin-granted pickaxes) does not apply.
 - **Does pickup interrupt work?** A mob that is mining or placing (`busy`) is not interrupted; it finishes what it is doing first.
@@ -178,7 +179,8 @@ With `pickup.only-equipped` enabled, the right to pick things up is gated as wel
 
 This is the one most often mistaken for a bug:
 
-- **Unloading and reloading** a mob (leaving view distance, a chunk unloading, a server restart) **rolls everything again**: the gate is re-evaluated, `backpack.chance` is re-rolled, kinds and totals are re-randomised. Nothing picked up earlier survives.
+- **A chunk unloading does not re-roll anything**: leaving render distance and coming back keeps the same profile, so a mob cannot farm itself a fresh backpack by walking out of view. Since 1.4.0 the profile survives unloading and mob transformations.
+- **A server restart does re-roll** (profiles live in memory only), and so does `/mobinteract reload`.
 - Blocks gathered by pickup vanish with the entity; they are not dropped back on the ground.
 - So "I watched it pick up a pile of cobblestone and now it's gone" is expected behaviour, not data loss.
 

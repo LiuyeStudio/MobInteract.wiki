@@ -90,6 +90,7 @@ The command is `/mobinteract`, alias `/mi`. No argument is equivalent to `status
 ### `/mobinteract reload`
 
 - All six config files are re-read together, `message.yml` and `update.yml` included: changing texts, probabilities, filters or the update interval never requires a restart.
+- Mobs **already in the world** are rebuilt too: their spawn equipment and backpack are re-rolled from the new configuration.
 - **Where hot reload stops**: the configuration is swapped wholesale and **running mining / placement actions are not interrupted**. The block being mined is finished with the old values, the current bridge segment is built with the old values; only behaviour started *after* the reload uses the new ones.
 - The reply carries the current message count, which confirms `message.yml` was actually read (a count that looks wrong usually means an unsaved file or broken YAML indentation).
 - A deleted key falls back to the built-in default with a single console warning; it never errors out or stops the plugin.
@@ -140,9 +141,9 @@ The whole-server picture, ideal right after installing:
 
 | Permission node | Default | Scope |
 | --- | --- | --- |
-| `mobinteract.admin` | op | Every subcommand of `/mobinteract` and its alias `/mi`: `reload`, `status`, `inspect` |
+| `mobinteract.admin` | op | Every subcommand of `/mobinteract` and its alias `/mi`: `reload`, `status`, `inspect`, `update` |
 
-- The plugin defines a single node for this command, and all three subcommands fall under it: **there is no separate read-only node for `status` or `inspect`**. If ordinary admins should only read status, grant them `mobinteract.admin` and accept that they can also run `reload`.
+- The plugin defines a single node for this command, and all four subcommands fall under it: **there is no separate read-only node for `status` or `inspect`**. If ordinary admins should only read status, grant them `mobinteract.admin` and accept that they can also run `reload`.
 - Only ops have it by default; when granting it through a permission plugin, copy the node exactly as `mobinteract.admin`, without a leading slash.
 - Without permission the plugin sends `command.common.no-permission` from `message.yml`, which you can reword.
 - The command changes no game rules and `reload` only re-reads configuration, so no extra high-level node is needed.

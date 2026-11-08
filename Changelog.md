@@ -10,11 +10,45 @@ This page answers the two questions a server owner actually has: **what changed 
 
 | Version | In one line | Upgrade effort |
 | --- | --- | --- |
+| **1.4.0** | Stability pass: protection plugins now see mob mining, pickup stops eating valuables, reload reaches mobs that are already spawned | Swap the jar; two old edge values now behave differently |
 | **1.3.0** | New: the plugin tells you when a newer release is published | Swap the jar, change no settings |
 | **1.2.1** | Fixes "fails to load on first start on Paper / Purpur 26.2 and similar"; one jar now loads on 1.21.8 ~ 26.x | Swap the jar, change no settings |
 | **1.2.0** | Two new config files (`message.yml`, `equip.yml`), player chase priority, mining under itself and mining the ceiling; plus a batch of mining and bridging feel fixes | Align 4 defaults by hand — see below |
 
 If you just want it running: do the [1.2.1](#121-compatibility-fix) swap first, then come back to the [1.2.0](#120-features-and-feel) defaults table.
+
+---
+
+## 1.4.0 (stability and protection)
+
+> **Upgrade advice**: replace the jar and restart. No setting has to change — but two edge values you may have written earlier now mean what you expected (see the bottom of this section).
+
+### Three things you will notice
+
+| Change | What it means for you |
+| --- | --- |
+| Protection plugins finally see mob mining | Every block a mob breaks is now announced to Bukkit's block-break event, so WorldGuard, CoreProtect, claim plugins and BlockLocker can see it — and refuse it. Before, the block simply vanished behind their back. |
+| Pickup only takes blocks the backpack will use | It used to pick up diamond blocks and netherite blocks too; the stock is cleaned up after 15 seconds, so those items were destroyed. Now only blocks listed in `placement.yml` → `entries` are picked up. |
+| `/mobinteract reload` reaches mobs that are already spawned | After a reload, mobs already in the world re-roll their birth equipment and stock with the new settings. No restart needed. The trade-off: the stock they are carrying at that moment is re-rolled as well. |
+
+### Fixed (written the way you would notice it)
+
+- A long chase no longer stops building halfway and never recovers.
+- Walking far away and coming back no longer hands the mob a fresh stock of free blocks.
+- Placed blocks no longer stay forever by accident, and one mob's cleanup can no longer remove an unrelated batch of blocks elsewhere.
+- TNT and water can no longer be used to break into a protected area from one block outside it.
+- A player standing where the mob wants to place a block no longer gets walled in.
+- The update notice no longer repeats every 6 hours for the same release, and tags such as `1.4.0+build.7` are no longer treated as "newer forever".
+- `/mobinteract inspect` no longer prints an error when the mob you are looking at stands in another region.
+- Rewriting a list in `message.yml` now actually overrides the built-in text; `&A` / `&R` in colour codes work.
+
+### Configuration edges (behaviour change)
+
+| Key | Before | Now |
+| --- | --- | --- |
+| `break-time.hard-cap-seconds` | `0` was clamped to 0.05 s, i.e. nothing was mineable | `0` (or a negative number) means **no cap** |
+| `placement.block-lifetime-seconds` | A negative number became `0`, i.e. forever | A negative number becomes 1 s; `0` still means forever |
+| `backpack.chance` | `65` was clamped to `1.0`, i.e. every mob | `65` is read as 65% (and logged once) |
 
 ---
 
