@@ -66,6 +66,7 @@ BlockLocker 是**软依赖**：装了就自动生效（怪物不会去挖 / 炸�
 | `placement.yml` | 放置搭路 + 拾取 | `config-version: 2`、`enabled: true`、`placement.max-per-chase: 32`、`placement.block-lifetime-seconds: 15`、`backpack.chance: 0.65`、`pickup.enabled: true` |
 | `equip.yml` | 出生装备总闸门 | `chance: 0.10`；`worlds.<世界名>` 可按世界覆盖，世界名不区分大小写 |
 | `message.yml` | 所有发给玩家的文本（`/mobinteract status` / `inspect` / `reload` 的输出） | 首次启动自动生成；某个键被删掉会回退内置默认值，不影响启动 |
+| `update.yml` | 检查更新：开关、查哪个仓库、多久查一次、谁能收到提醒 | `enabled: true`、`repository: LiuyeStudio/MobInteract`、`first-delay-seconds: 60`、`interval-hours: 6`、`console: true`、`include-prerelease: false` |
 
 几点必须知道的：
 
@@ -78,7 +79,7 @@ BlockLocker 是**软依赖**：装了就自动生效（怪物不会去挖 / 炸�
 
 ## 4. 改完配置怎么生效
 
-`/mobinteract reload` 会重读这五份 yml：解析在全局区域线程完成，产出新的不可变快照后**整体替换**，不打断正在进行的挖掘 / 放置。进行中的行为继续用旧值，新起的行为用新值。回话里会带上当前生效的**消息条数**，可以用它确认 `message.yml` 真的被读进去了。
+`/mobinteract reload` 会重读这六份 yml：解析在全局区域线程完成，产出新的不可变快照后**整体替换**，不打断正在进行的挖掘 / 放置。进行中的行为继续用旧值，新起的行为用新值。回话里会带上当前生效的**消息条数**，可以用它确认 `message.yml` 真的被读进去了。
 
 - 只改配置 → `reload` 就够，不需要重启。
 - 换 jar、换 `api-version` → 必须重启，`reload` 办不到。

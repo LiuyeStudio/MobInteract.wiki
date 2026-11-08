@@ -10,10 +10,35 @@ This page answers the two questions a server owner actually has: **what changed 
 
 | Version | In one line | Upgrade effort |
 | --- | --- | --- |
+| **1.3.0** | New: the plugin tells you when a newer release is published | Swap the jar, change no settings |
 | **1.2.1** | Fixes "fails to load on first start on Paper / Purpur 26.2 and similar"; one jar now loads on 1.21.8 ~ 26.x | Swap the jar, change no settings |
 | **1.2.0** | Two new config files (`message.yml`, `equip.yml`), player chase priority, mining under itself and mining the ceiling; plus a batch of mining and bridging feel fixes | Align 4 defaults by hand — see below |
 
 If you just want it running: do the [1.2.1](#121-compatibility-fix) swap first, then come back to the [1.2.0](#120-features-and-feel) defaults table.
+
+---
+
+## 1.3.0 (update checker)
+
+> **Upgrade advice**: replace the jar and restart. A new `update.yml` is written on first start, with comments; nothing else changes.
+
+### What is new
+
+| What you get | Details |
+| --- | --- |
+| The plugin tells you about new versions | 60 seconds after start, then once every 6 hours, it asks GitHub Releases for the newest published release and compares that tag with its own version |
+| Three places it tells you | One line in the console, an in-game message to online players holding `mobinteract.admin`, and a reminder when an admin first joins after each restart |
+| `/mobinteract update` | Runs the same check right now and prints the result to whoever asked |
+| A new `update.yml` | On/off switch, which repository to ask, first delay, interval, console notice, admin notice, join notice, whether to count pre-releases, request timeout, debug |
+| Nothing gets downloaded | It only reports the version number and links to the release page; upgrading is still "swap the jar" |
+
+Practical notes for a server owner:
+
+- `update.yml` is a normal config file: change it, run `/mobinteract reload`, the new interval applies immediately.
+- Set `interval-hours: 0` to check once per start instead of on a schedule; set `enabled: false` to turn the whole thing off (no requests leave the server at all then).
+- The check needs the **server** to be able to reach `api.github.com` over HTTPS. On a machine without outside access that check simply fails — quietly, logged only when `debug: true`, and never as a red error that looks like a broken plugin.
+- Pre-releases are ignored by default, so a `-beta` tag does not nag you; flip `include-prerelease: true` if you want them.
+- All player-facing texts live in `message.yml` under `update.*`, so you can reword or translate them like any other message.
 
 ---
 

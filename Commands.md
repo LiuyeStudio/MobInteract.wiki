@@ -82,13 +82,14 @@ The command is `/mobinteract`, alias `/mi`. No argument is equivalent to `status
 
 | Subcommand | Notes |
 | --- | --- |
-| `/mobinteract reload` | Reloads the five config files (`mining.yml` / `placement.yml` / `equip.yml` / `targeting.yml` / `message.yml`); the reply carries the current message count |
+| `/mobinteract reload` | Reloads the six config files (`mining.yml` / `placement.yml` / `equip.yml` / `targeting.yml` / `message.yml` / `update.yml`); the reply carries the current message count |
 | `/mobinteract status` | Configuration summary: world / mob filters, mining parameters, tools, placement limits, path-building strategy, pickup, spawn equipment, known mob count, number of mobs currently mining, temporary block count, BlockLocker integration state |
 | `/mobinteract inspect` | Players only; inspects the mob within 16 blocks of the crosshair (within about a 20° angle and with line of sight): cooldowns, placements used in the current chase, main-hand pickaxe, most recent behaviour, pillar height, backpack contents |
+| `/mobinteract update` | Asks GitHub Releases whether a newer version exists and reports the result to whoever ran it |
 
 ### `/mobinteract reload`
 
-- All five config files are re-read together, `message.yml` included: changing texts, probabilities or filters never requires a restart.
+- All six config files are re-read together, `message.yml` and `update.yml` included: changing texts, probabilities, filters or the update interval never requires a restart.
 - **Where hot reload stops**: the configuration is swapped wholesale and **running mining / placement actions are not interrupted**. The block being mined is finished with the old values, the current bridge segment is built with the old values; only behaviour started *after* the reload uses the new ones.
 - The reply carries the current message count, which confirms `message.yml` was actually read (a count that looks wrong usually means an unsaved file or broken YAML indentation).
 - A deleted key falls back to the built-in default with a single console warning; it never errors out or stops the plugin.
@@ -119,6 +120,14 @@ The whole-server picture, ideal right after installing:
 ```
 
 `放置次数已用完` (placements used up) means raise `placement.max-per-chase`; `放置失败` (placement failed) is usually an occupied landing spot or a liquid ahead; `挖掘停滞，已放弃` (mining stalled, abandoned) means there was no progress for 3 seconds, typically because the target block is obstructed or the region task did not go through.
+
+### `/mobinteract update`
+
+- Runs one check right now instead of waiting for the background timer; the result is printed to whoever ran it (console or player).
+- What it does: asks GitHub Releases for the newest published, non-draft release, compares its tag with the version of the jar you are running, and answers one of four ways — up to date; a new version exists (with the release page link); checks are disabled in `update.yml`; or the check failed (usually the server cannot reach `api.github.com`).
+- The answer is cached as "the last result", which is what the console notice and the admin join reminder reuse — so a busy server does not hammer GitHub.
+- Nothing is downloaded or installed automatically; upgrading is still swapping the jar.
+- Interval, first delay, pre-release handling and the three notification switches live in `update.yml`; the texts live in `message.yml` under `update.*` and `command.update.*`.
 
 ### Output texts and permission messages
 

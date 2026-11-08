@@ -66,6 +66,7 @@ The first start writes **four yml files** into `plugins/MobInteract/`, all with 
 | `placement.yml` | Placement / path building + pickup | `config-version: 2`, `enabled: true`, `placement.max-per-chase: 32`, `placement.block-lifetime-seconds: 15`, `backpack.chance: 0.65`, `pickup.enabled: true` |
 | `equip.yml` | Spawn-equipment master gate | `chance: 0.10`; `worlds.<world name>` overrides per world, world names are case-insensitive |
 | `message.yml` | Every text sent to players (the output of `/mobinteract status` / `inspect` / `reload`) | Generated automatically; deleting a key falls back to the built-in default without affecting startup |
+| `update.yml` | Update check: on/off, which repository to ask, how often, who gets told | `enabled: true`, `repository: LiuyeStudio/MobInteract`, `first-delay-seconds: 60`, `interval-hours: 6`, `console: true`, `include-prerelease: false` |
 
 Things worth knowing:
 
@@ -78,7 +79,7 @@ Things worth knowing:
 
 ## 4. Making Config Changes Take Effect
 
-`/mobinteract reload` re-reads those five yml files: parsing runs on the global region thread and, once the new immutable snapshot exists, it is **swapped in wholesale** without interrupting mining or placement in progress. Behaviours already running keep the old values; newly started ones use the new values. The reply reports the number of **messages** currently in effect, which is how you confirm `message.yml` was actually read.
+`/mobinteract reload` re-reads those six yml files: parsing runs on the global region thread and, once the new immutable snapshot exists, it is **swapped in wholesale** without interrupting mining or placement in progress. Behaviours already running keep the old values; newly started ones use the new values. The reply reports the number of **messages** currently in effect, which is how you confirm `message.yml` was actually read.
 
 - Config-only changes → `reload` is enough, no restart needed.
 - Replacing the jar, or changing `api-version` → a restart is required; `reload` cannot do it.

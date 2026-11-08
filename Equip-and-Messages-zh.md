@@ -188,7 +188,7 @@ command:
 
 ### 3.6 热重载与"消息条数"
 
-`/mobinteract reload` 会**一起**重读 `mining.yml` / `placement.yml` / `equip.yml` / `targeting.yml` / `message.yml`：解析在全局区域线程完成，产出新快照后整体替换，**不打断**正在进行的挖掘 / 放置。
+`/mobinteract reload` 会**一起**重读 `mining.yml` / `placement.yml` / `equip.yml` / `targeting.yml` / `message.yml` / `update.yml`：解析在全局区域线程完成，产出新快照后整体替换，**不打断**正在进行的挖掘 / 放置。
 
 回话里那个数字是当前生效的消息条目数（`command.reload.success` 的 `{count}`）。改完看到"已加载消息 N 条"里的 N 变了，说明新文件确实读进去了；数字一点没变，八成是 YAML 缩进写错、整段没被读到，或者你改的键本来就不存在。
 

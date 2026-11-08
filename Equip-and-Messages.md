@@ -188,7 +188,7 @@ command:
 
 ### 3.6 Hot reload and the "message count"
 
-`/mobinteract reload` re-reads `mining.yml` / `placement.yml` / `equip.yml` / `targeting.yml` / `message.yml` **together**: parsing happens on the global region thread and the new snapshot replaces the old one wholesale, **without interrupting** mining or placement in progress.
+`/mobinteract reload` re-reads `mining.yml` / `placement.yml` / `equip.yml` / `targeting.yml` / `message.yml` / `update.yml` **together**: parsing happens on the global region thread and the new snapshot replaces the old one wholesale, **without interrupting** mining or placement in progress.
 
 The number in the reply is how many message entries are currently in effect (`{count}` in `command.reload.success`). If that number moves after your edit, the new file was really read; if it does not move at all, suspect broken YAML indentation, or a key that never existed.
 
